@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/colors.dart';
+import '../../core/app_design.dart';
 import '../../core/typography.dart';
+import '../../models/session.dart';
 import '../../repositories/settings_repository.dart';
 import '../../repositories/quran_repository.dart';
 import '../../repositories/session_repository.dart';
 import '../../repositories/mistake_repository.dart';
-import '../../widgets/premium_card.dart';
-import '../../widgets/animated_button.dart';
+import '../../widgets/hero_card.dart';
+import '../../widgets/subtle_button.dart';
 import '../session/session_screen.dart';
 import '../review/review_screen.dart';
 import '../exam/exam_setup_screen.dart';
@@ -28,7 +29,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final _mistakeRepo = MistakeRepository();
 
   int lastPage = 1;
-  String lastSoraName = '';
+  String lastSoraName = 'الفاتحة';
   int khatmaNumber = 1;
   bool loading = true;
   int totalSessions = 0;
@@ -44,84 +45,82 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _loadData() async {
     try {
-      final page = await _settingsRepo.getLastPage();
-      final ayahId = await _settingsRepo.getLastAyahId();
-      final khatma = await _settingsRepo.getKhatmaNumber();
+      lastPage = await _settingsRepo.getLastPage();
+    } catch (_) { lastPage = 1; }
+    try {
+      final lastAyahId = await _settingsRepo.getLastAyahId();
+      final ayah = await _quranRepo.getAyah(lastAyahId);
+      lastSoraName = ayah?.soraName ?? 'الفاتحة';
+    } catch (_) { lastSoraName = 'الفاتحة'; }
+    try {
+      khatmaNumber = await _settingsRepo.getKhatmaNumber();
+    } catch (_) { khatmaNumber = 1; }
+    List<Session> sessions = [];
+    try {
+      sessions = await _sessionRepo.getAllSessions();
+    } catch (_) {}
+    int mistakesCount = 0;
+    try {
+      mistakesCount = await _mistakeRepo.getTotalMistakesCount();
+    } catch (_) {}
 
-      final ayah = await _quranRepo.getAyah(ayahId);
-      final soraName = ayah?.soraName ?? 'الفاتحة';
+    double totalMinutesPerJozz = 0;
+    int totalMistakesSum = 0;
+    for (final s in sessions) {
+      totalMinutesPerJozz += s.minutesPerJozz;
+      totalMistakesSum += s.mistakesCount;
+    }
+    final avgJozz = sessions.isEmpty ? 0.0 : totalMinutesPerJozz / sessions.length;
+    final avgMistakes = sessions.isEmpty ? 0.0 : totalMistakesSum / sessions.length;
 
-      final sessions = await _sessionRepo.getAllSessions();
-      final totalMistakesCount = await _mistakeRepo.getTotalMistakesCount();
-
-      double totalMinutesPerJozz = 0;
-      int totalMistakesSum = 0;
-      for (final s in sessions) {
-        totalMinutesPerJozz += s.minutesPerJozz;
-        totalMistakesSum += s.mistakesCount;
-      }
-
-      final avgJozz = sessions.isEmpty ? 0.0 : totalMinutesPerJozz / sessions.length;
-      final avgMistakes = sessions.isEmpty ? 0.0 : totalMistakesSum / sessions.length;
-
-      if (mounted) {
-        setState(() {
-          lastPage = page;
-          lastSoraName = soraName;
-          khatmaNumber = khatma;
-          totalSessions = sessions.length;
-          totalMistakes = totalMistakesCount;
-          avgMinutesPerJozz = avgJozz;
-          avgMistakesPerSession = avgMistakes;
-          loading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => loading = false);
+    if (mounted) {
+      setState(() {
+        totalSessions = sessions.length;
+        totalMistakes = mistakesCount;
+        avgMinutesPerJozz = avgJozz;
+        avgMistakesPerSession = avgMistakes;
+        loading = false;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Scaffold(
-        backgroundColor: AppColors.primaryBg,
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        backgroundColor: AppDesign.bgDeep,
+        body: Center(child: CircularProgressIndicator(color: AppDesign.gold)),
       );
     }
 
     return Scaffold(
-      backgroundColor: AppColors.primaryBg,
+      backgroundColor: AppDesign.bgDeep,
       appBar: AppBar(
-        title: Text('المرافق', style: AppTypography.arabicTitle()),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.mutedText),
-            onPressed: () {
-              setState(() => loading = true);
-              _loadData();
-            },
-          ),
-        ],
+        title: Text('رفيق السرد', style: TextStyle(color: AppDesign.gold, fontFamily: 'Tajawal', fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: true,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 24),
+        padding: const EdgeInsets.symmetric(vertical: AppDesign.space24),
         child: Column(
           children: [
-            PremiumCard(
-              padding: const EdgeInsets.all(24),
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              borderColor: AppColors.goldAccent.withOpacity(0.3),
+            // البطاقة البطل
+            HeroCard(
+              margin: const EdgeInsets.symmetric(horizontal: AppDesign.space16),
               child: Column(
                 children: [
-                  Text('الختمة $khatmaNumber', style: AppTypography.numberLarge(color: AppColors.goldAccent)),
-                  const SizedBox(height: 12),
-                  Text('آخر موضع', style: AppTypography.caption()),
-                  const SizedBox(height: 6),
-                  Text('$lastSoraName - صفحة $lastPage', style: AppTypography.arabicTitle()),
-                  const SizedBox(height: 20),
-                  AnimatedButton(
-                    backgroundColor: AppColors.primaryAccent,
+                  Text('الختمة $khatmaNumber',
+                      style: AppTypography.numberLarge(color: AppDesign.gold)),
+                  const SizedBox(height: AppDesign.space8),
+                  Text('آخر موضع',
+                      style: TextStyle(color: AppDesign.textSecondary, fontSize: 13)),
+                  const SizedBox(height: AppDesign.space4),
+                  Text('$lastSoraName - صفحة $lastPage',
+                      style: AppTypography.arabicTitle(color: AppDesign.textPrimary)),
+                  const SizedBox(height: AppDesign.space24),
+                  SubtleButton(
+                    backgroundColor: AppDesign.gold,
                     onPressed: () {
                       Navigator.push(
                         context,
@@ -131,53 +130,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.play_arrow_rounded, color: Colors.white),
-                        const SizedBox(width: 8),
-                        Text('بدء جلسة جديدة', style: AppTypography.arabicBody(color: Colors.white)),
+                        Icon(Icons.play_arrow_rounded, color: AppDesign.bgDeep),
+                        const SizedBox(width: AppDesign.space8),
+                        Text('بدء جلسة جديدة',
+                            style: AppTypography.arabicBody(color: AppDesign.bgDeep)),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppDesign.space24),
+            // دوائر الإحصائيات
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: AppDesign.space16),
               child: Row(
                 children: [
-                  Expanded(child: _buildStat(Icons.history, 'الجلسات', '$totalSessions')),
-                  const SizedBox(width: 12),
-                  Expanded(child: _buildStat(Icons.error_outline, 'الأخطاء', '$totalMistakes', valueColor: AppColors.singleMistakeFg)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _buildStat(Icons.trending_up, 'متوسط الخطأ', avgMistakesPerSession.toStringAsFixed(1), valueColor: AppColors.goldAccent)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _buildStat(Icons.timer, 'د/جزء', avgMinutesPerJozz.toStringAsFixed(1), valueColor: AppColors.primaryAccent)),
+                  _buildStat(Icons.history, 'الجلسات', '$totalSessions'),
+                  const SizedBox(width: AppDesign.space12),
+                  _buildStat(Icons.error_outline, 'الأخطاء', '$totalMistakes',
+                      valueColor: AppDesign.danger),
+                  const SizedBox(width: AppDesign.space12),
+                  _buildStat(Icons.timer, 'د/جزء', avgMinutesPerJozz.toStringAsFixed(1)),
+                  const SizedBox(width: AppDesign.space12),
+                  _buildStat(Icons.trending_up, 'متوسط', avgMistakesPerSession.toStringAsFixed(1),
+                      valueColor: AppDesign.gold),
                 ],
               ),
             ),
-            const SizedBox(height: 28),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  _menuButton('مراجعة الأخطاء والملاحظات', Icons.auto_stories, () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewScreen()));
-                  }),
-                  const SizedBox(height: 12),
-                  _menuButton('اختبار الأخطاء', Icons.quiz, () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamSetupScreen()));
-                  }),
-                  const SizedBox(height: 12),
-                  _menuButton('المتشابهات', Icons.compare_arrows, () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const MutashabihatScreen()));
-                  }),
-                  const SizedBox(height: 12),
-                  _menuButton('الإعدادات', Icons.settings_outlined, () {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
-                  }),
-                ],
-              ),
-            ),
+            const SizedBox(height: AppDesign.space32),
+            // قائمة الأزرار
+            _menuButton('مراجعة الأخطاء والملاحظات', Icons.auto_stories, () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewScreen()));
+            }),
+            const SizedBox(height: AppDesign.space12),
+            _menuButton('اختبار الأخطاء', Icons.quiz, () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamSetupScreen()));
+            }),
+            const SizedBox(height: AppDesign.space12),
+            _menuButton('المتشابهات', Icons.compare_arrows, () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const MutashabihatScreen()));
+            }),
+            const SizedBox(height: AppDesign.space12),
+            _menuButton('الإعدادات', Icons.settings_outlined, () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            }),
           ],
         ),
       ),
@@ -185,39 +182,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _buildStat(IconData icon, String label, String value, {Color? valueColor}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.glassBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.glassBorder),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 22, color: valueColor ?? AppColors.mutedText),
-          const SizedBox(height: 8),
-          Text(value, style: AppTypography.numberMedium(color: valueColor ?? AppColors.warmWhite)),
-          const SizedBox(height: 4),
-          Text(label, textAlign: TextAlign.center, style: AppTypography.caption()),
-        ],
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppDesign.space16),
+        decoration: BoxDecoration(
+          color: AppDesign.surface,
+          borderRadius: BorderRadius.circular(AppDesign.radius12),
+          border: Border.all(color: AppDesign.glassBorder),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 22, color: valueColor ?? AppDesign.textSecondary),
+            const SizedBox(height: AppDesign.space8),
+            Text(value,
+                style: AppTypography.numberMedium(color: valueColor ?? AppDesign.textPrimary)),
+            const SizedBox(height: AppDesign.space4),
+            Text(label, textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11, color: AppDesign.textSecondary)),
+          ],
+        ),
       ),
     );
   }
 
   Widget _menuButton(String label, IconData icon, VoidCallback onTap) {
-    return AnimatedButton(
-      backgroundColor: AppColors.glassBg,
-      onPressed: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Row(
-        children: [
-          Icon(icon, color: AppColors.primaryAccent, size: 24),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(label, style: AppTypography.arabicBody(), textAlign: TextAlign.right),
-          ),
-          const Icon(Icons.arrow_forward_ios, color: AppColors.mutedText, size: 18),
-        ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppDesign.space16),
+      child: SubtleButton(
+        backgroundColor: AppDesign.surface,
+        onPressed: onTap,
+        child: Row(
+          children: [
+            Icon(icon, color: AppDesign.gold, size: 24),
+            const SizedBox(width: AppDesign.space12),
+            Expanded(
+              child: Text(label,
+                  style: AppTypography.arabicBody(color: AppDesign.textPrimary), textAlign: TextAlign.right),
+            ),
+            Icon(Icons.arrow_forward_ios, color: AppDesign.textSecondary, size: 16),
+          ],
+        ),
       ),
     );
   }

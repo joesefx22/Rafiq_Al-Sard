@@ -1,7 +1,5 @@
 import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../models/mutashabih_group.dart';
-import '../models/mutashabih_item.dart';
 import '../repositories/mutashabih_repository.dart';
 import '../repositories/quran_repository.dart';
 
@@ -15,9 +13,14 @@ class MutashabihGroupData {
 
 class MutashabihExamItem {
   final MutashabihGroupData group;
-  final List<int> selectedSoras; // اختيارات المستخدم (أرقام السور)
+  final List<int> selectedSoras;
+  final bool submitted;
 
-  MutashabihExamItem({required this.group, this.selectedSoras = const []});
+  MutashabihExamItem({
+    required this.group,
+    this.selectedSoras = const [],
+    this.submitted = false,
+  });
 }
 
 class MutashabihatState {
@@ -27,7 +30,7 @@ class MutashabihatState {
   final List<MutashabihExamItem> examItems;
   final int currentExamIndex;
   final int totalCorrectAnswers;
-  final int totalSlots; // إجمالي المواضع المطلوبة في كل الأسئلة المحلولة
+  final int totalSlots;
   final bool examFinished;
 
   const MutashabihatState({
@@ -40,6 +43,11 @@ class MutashabihatState {
     this.totalSlots = 0,
     this.examFinished = false,
   });
+
+  double get examPercentage {
+    if (totalSlots == 0) return 0;
+    return (totalCorrectAnswers / totalSlots) * 100;
+  }
 
   MutashabihatState copyWith({
     List<MutashabihGroupData>? groups,
@@ -98,10 +106,11 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
     await loadGroups();
   }
 
-  // ============ اختبار المتشابهات ============
   void startExam() {
     if (state.groups.isEmpty) return;
-    final items = state.groups.map((g) => MutashabihExamItem(group: g)).toList();
+    final items = state.groups
+        .map((g) => MutashabihExamItem(group: g, submitted: false))
+        .toList();
     items.shuffle(Random());
     state = state.copyWith(
       examActive: true,
@@ -117,11 +126,16 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
     if (!state.examActive || state.currentExamIndex >= state.examItems.length) return;
 
     final current = state.examItems[state.currentExamIndex];
-    final updatedItem = MutashabihExamItem(group: current.group, selectedSoras: selectedSoras);
+    if (current.submitted) return;
+
+    final updatedItem = MutashabihExamItem(
+      group: current.group,
+      selectedSoras: selectedSoras,
+      submitted: true,
+    );
     final updatedItems = List<MutashabihExamItem>.from(state.examItems);
     updatedItems[state.currentExamIndex] = updatedItem;
 
-    // حساب عدد الإجابات الصحيحة لهذه المجموعة
     final correctSorasForGroup = <int>[];
     for (final ayahId in current.group.ayahIds) {
       final ayah = await _quranRepo.getAyah(ayahId);
@@ -131,8 +145,6 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
     }
 
     int correctCount = 0;
-    // نقارن كل اختيار مع قائمة السور الصحيحة، مع إمكانية تكرار السورة
-    // نعمل نسخة من القائمة الصحيحة ونحذف منها عند المطابقة
     List<int> remainingCorrect = List.from(correctSorasForGroup);
     for (final selected in selectedSoras) {
       if (remainingCorrect.contains(selected)) {
@@ -149,6 +161,8 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
       totalCorrectAnswers: newTotalCorrect,
       totalSlots: newTotalSlots,
     );
+
+    nextExamQuestion();
   }
 
   void nextExamQuestion() {
@@ -161,11 +175,6 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
 
   void finishExam() {
     state = state.copyWith(examFinished: true, examActive: false);
-  }
-
-  double get examPercentage {
-    if (state.totalSlots == 0) return 0;
-    return (state.totalCorrectAnswers / state.totalSlots) * 100;
   }
 
   void resetExam() {

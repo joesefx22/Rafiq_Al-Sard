@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/colors.dart';
+import '../../core/app_design.dart';
 import '../../core/typography.dart';
 import '../../providers/exam_provider.dart';
 import '../../widgets/premium_card.dart';
@@ -30,9 +30,12 @@ class _ExamScreenState extends ConsumerState<ExamScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.primaryBg,
+      backgroundColor: AppDesign.bgDeep,
       appBar: AppBar(
-        title: Text('السؤال ${examState.currentIndex + 1} / ${examState.totalQuestions}', style: AppTypography.arabicBody()),
+        title: Text('السؤال ${examState.currentIndex + 1} / ${examState.totalQuestions}',
+            style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -40,17 +43,18 @@ class _ExamScreenState extends ConsumerState<ExamScreen> {
           children: [
             LinearProgressIndicator(
               value: (examState.currentIndex + 1) / examState.totalQuestions,
-              backgroundColor: AppColors.tertiaryBg,
-              color: AppColors.primaryAccent,
+              backgroundColor: AppDesign.surface,
+              color: AppDesign.gold,
               minHeight: 4,
             ),
             const SizedBox(height: 20),
             ...question.contextAyat.map((ayah) => PremiumCard(
               margin: const EdgeInsets.only(bottom: 8),
-              child: Text(ayah.ayaText, textAlign: TextAlign.right, style: AppTypography.quranAyah()),
+              child: Text(ayah.ayaText, textAlign: TextAlign.right,
+                  style: AppTypography.quranAyah(color: AppDesign.textPrimary)),
             )),
-            const Divider(height: 30, color: AppColors.primaryAccent),
-            Text('أكمل الآية التالية:', style: AppTypography.arabicTitle()),
+            const Divider(height: 30, color: AppDesign.gold),
+            Text('أكمل الآية التالية:', style: AppTypography.arabicTitle(color: AppDesign.textPrimary)),
             const SizedBox(height: 20),
             if (!answered)
               Row(
@@ -75,12 +79,12 @@ class _ExamScreenState extends ConsumerState<ExamScreen> {
                       ref.read(examProvider.notifier).nextQuestion();
                       setState(() => answered = false);
                     },
-                    child: Text('التالي', style: AppTypography.arabicBody(color: Colors.white)),
+                    child: Text('التالي', style: AppTypography.arabicBody(color: AppDesign.bgDeep)),
                   ),
                   AnimatedButton(
-                    backgroundColor: AppColors.singleMistakeBg,
+                    backgroundColor: AppDesign.dangerBg,
                     onPressed: () => ref.read(examProvider.notifier).finishExam(),
-                    child: Text('إنهاء', style: AppTypography.arabicBody(color: AppColors.singleMistakeFg)),
+                    child: Text('إنهاء', style: AppTypography.arabicBody(color: AppDesign.danger)),
                   ),
                 ],
               ),
@@ -91,8 +95,8 @@ class _ExamScreenState extends ConsumerState<ExamScreen> {
   }
 
   Widget _answerButton(String label, bool isCorrect, VoidCallback onTap) {
-    final Color bg = isCorrect ? AppColors.success.withOpacity(0.15) : AppColors.singleMistakeBg;
-    final Color fg = isCorrect ? AppColors.success : AppColors.singleMistakeFg;
+    final bg = isCorrect ? AppDesign.success.withOpacity(0.15) : AppDesign.dangerBg;
+    final fg = isCorrect ? AppDesign.success : AppDesign.danger;
     return AnimatedButton(
       backgroundColor: bg,
       onPressed: onTap,

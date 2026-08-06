@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../core/colors.dart';
+import '../core/app_design.dart';
 import '../core/typography.dart';
 import 'glass_bottom_sheet.dart';
 
@@ -27,80 +27,67 @@ class AyahBottomSheet extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // مقبض السحب
           Center(
             child: Container(
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.mutedText.withOpacity(0.5),
+                color: AppDesign.textSecondary.withOpacity(0.5),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
           const SizedBox(height: 20),
-          // عنوان
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.goldAccent.withOpacity(0.15),
+                  color: AppDesign.gold.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppColors.goldAccent.withOpacity(0.5),
-                  ),
+                  border: Border.all(color: AppDesign.gold.withOpacity(0.5)),
                 ),
                 child: Text(
                   '$soraName • $ayaNo',
-                  style: AppTypography.arabicBody(color: AppColors.goldAccent),
+                  style: AppTypography.arabicBody(color: AppDesign.gold),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 24),
-          // خيار تسجيل الخطأ
           ListTile(
             leading: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.singleMistakeBg,
+                color: AppDesign.dangerBg,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.error_outline_rounded,
-                  color: AppColors.singleMistakeFg, size: 22),
+              child: Icon(Icons.error_outline_rounded, color: AppDesign.danger, size: 22),
             ),
-            title: Text(
-              'تسجيل خطأ',
-              style: AppTypography.arabicBody(),
-            ),
+            title: Text('تسجيل خطأ', style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
             subtitle: mistakesCount > 0
-                ? Text(
-                    '${mistakesCount} خطأ سابق',
-                    style: AppTypography.caption(color: AppColors.singleMistakeFg),
-                  )
+                ? Text('${mistakesCount} خطأ سابق', style: AppTypography.caption(color: AppDesign.danger))
                 : null,
             onTap: onRecordMistake,
           ),
-          const Divider(color: AppColors.glassBorder, height: 1),
-          // خيار تعديل الملاحظة
+          const Divider(color: AppDesign.glassBorder, height: 1),
           ListTile(
             leading: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: hasNote ? AppColors.noteHighlight : AppColors.tertiaryBg,
+                color: hasNote ? AppDesign.gold.withOpacity(0.2) : AppDesign.surfaceLight,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 hasNote ? Icons.edit_note_rounded : Icons.note_add_rounded,
-                color: hasNote ? AppColors.noteHighlightFg : AppColors.primaryAccent,
+                color: hasNote ? AppDesign.gold : AppDesign.softBlue,
                 size: 22,
               ),
             ),
             title: Text(
               hasNote ? 'تعديل الملاحظة' : 'إضافة ملاحظة',
-              style: AppTypography.arabicBody(),
+              style: AppTypography.arabicBody(color: AppDesign.textPrimary),
             ),
             onTap: onEditNote,
           ),

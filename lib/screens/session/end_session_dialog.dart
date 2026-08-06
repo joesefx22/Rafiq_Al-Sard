@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/colors.dart';
+import '../../core/app_design.dart';
 import '../../core/typography.dart';
 import '../../models/session.dart';
 import '../../repositories/quran_repository.dart';
@@ -35,7 +35,6 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
   Map<String, dynamic>? selectedSurah;
   List<Map<String, dynamic>> ayahs = [];
   Map<String, dynamic>? selectedAyah;
-
   bool saving = false;
   String? errorMessage;
 
@@ -60,10 +59,7 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
       if (mounted) {
         setState(() {
           ayahs = list.map((a) => {
-            'aya_no': a.ayaNo,
-            'id': a.id,
-            'page': a.page,
-            'text': a.ayaText,
+            'aya_no': a.ayaNo, 'id': a.id, 'page': a.page, 'text': a.ayaText,
           }).toList();
           selectedAyah = null;
         });
@@ -79,6 +75,14 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
 
     try {
       final endPage = selectedAyah!['page'] as int;
+      if (endPage < widget.startPage) {
+        setState(() {
+          saving = false;
+          errorMessage = 'لا يمكن إنهاء الجلسة في صفحة سابقة لصفحة البداية';
+        });
+        return;
+      }
+
       final pagesCount = Calculations.pagesCount(endPage, widget.startPage);
       final jozzCount = Calculations.jozzCount(pagesCount);
       final minutesPerJozz = Calculations.minutesPerJozz(widget.duration.inSeconds, jozzCount);
@@ -104,7 +108,7 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
 
       await _settingsRepo.saveLastPage(endPage);
       await _settingsRepo.saveLastAyahId(selectedAyah!['id'] as int);
-      if (endPage == 604 || (selectedAyah!['id'] as int) == 6236) {
+      if ((selectedAyah!['id'] as int) == 6236) {
         await _settingsRepo.saveLastPage(1);
         await _settingsRepo.saveLastAyahId(1);
         await _settingsRepo.incrementKhatma();
@@ -122,13 +126,13 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.secondaryBg,
+      backgroundColor: AppDesign.surface,
       title: Row(
         children: [
-          Icon(Icons.flag_circle, color: AppColors.primaryAccent),
+          Icon(Icons.flag_circle, color: AppDesign.gold),
           const SizedBox(width: 12),
           Expanded(
-            child: Text('إنهاء الجلسة', style: AppTypography.arabicTitle(), textAlign: TextAlign.right),
+            child: Text('إنهاء الجلسة', style: AppTypography.arabicTitle(color: AppDesign.gold), textAlign: TextAlign.right),
           ),
         ],
       ),
@@ -139,8 +143,8 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.tertiaryBg,
-                borderRadius: BorderRadius.circular(12),
+                color: AppDesign.surfaceLight,
+                borderRadius: BorderRadius.circular(AppDesign.radius12),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -157,6 +161,7 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
               items: surahs,
               selectedItem: selectedSurah,
               itemAsString: (item) => item['sora_name'] as String,
+              compareFn: (a, b) => a['sora'] == b['sora'],
               onChanged: (value) {
                 setState(() { selectedSurah = value; errorMessage = null; });
                 if (value != null) _loadAyahs(value['sora'] as int);
@@ -169,6 +174,7 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
                 items: ayahs,
                 selectedItem: selectedAyah,
                 itemAsString: (item) => '${item['aya_no']} - ${(item['text'] as String).length > 35 ? '${(item['text'] as String).substring(0, 35)}...' : item['text']}',
+                compareFn: (a, b) => a['id'] == b['id'],
                 onChanged: (value) {
                   setState(() { selectedAyah = value; errorMessage = null; });
                 },
@@ -182,7 +188,7 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
             if (errorMessage != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Text(errorMessage!, style: TextStyle(color: AppColors.singleMistakeFg), textAlign: TextAlign.center),
+                child: Text(errorMessage!, style: TextStyle(color: AppDesign.danger), textAlign: TextAlign.center),
               ),
           ],
         ),
@@ -190,16 +196,16 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
       actions: [
         TextButton(
           onPressed: saving ? null : () => Navigator.pop(context),
-          child: Text('إلغاء', style: AppTypography.arabicBody()),
+          child: Text('إلغاء', style: AppTypography.arabicBody(color: AppDesign.textSecondary)),
         ),
         ElevatedButton(
           onPressed: (selectedSurah != null && selectedAyah != null && !saving) ? _saveSession : null,
           style: ElevatedButton.styleFrom(
-            backgroundColor: (selectedSurah != null && selectedAyah != null) ? AppColors.primaryAccent : Colors.grey,
+            backgroundColor: AppDesign.gold,
           ),
           child: saving
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white))
-              : Text('حفظ وإنهاء', style: AppTypography.arabicBody(color: Colors.white)),
+              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppDesign.bgDeep))
+              : Text('حفظ وإنهاء', style: AppTypography.arabicBody(color: AppDesign.bgDeep)),
         ),
       ],
     );
@@ -208,8 +214,8 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
   Widget _quickStat(String label, String value) {
     return Column(
       children: [
-        Text(value, style: AppTypography.numberMedium(color: AppColors.warmWhite)),
-        Text(label, style: AppTypography.caption()),
+        Text(value, style: AppTypography.numberMedium(color: AppDesign.gold)),
+        Text(label, style: AppTypography.caption(color: AppDesign.textSecondary)),
       ],
     );
   }
@@ -223,13 +229,13 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.tertiaryBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primaryAccent.withOpacity(0.3)),
+        color: AppDesign.surfaceLight,
+        borderRadius: BorderRadius.circular(AppDesign.radius12),
+        border: Border.all(color: AppDesign.gold.withOpacity(0.3)),
       ),
       child: Column(
         children: [
-          Text('إحصاءات متوقعة', style: AppTypography.arabicBody(color: AppColors.primaryAccent)),
+          Text('إحصاءات متوقعة', style: AppTypography.arabicBody(color: AppDesign.gold)),
           const SizedBox(height: 8),
           _previewRow('عدد الصفحات', '$pagesCount'),
           _previewRow('عدد الأجزاء', jozzCount.toStringAsFixed(2)),
@@ -247,8 +253,8 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(value, style: AppTypography.arabicBody()),
-          Text(label, style: AppTypography.caption()),
+          Text(value, style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
+          Text(label, style: AppTypography.caption(color: AppDesign.textSecondary)),
         ],
       ),
     );

@@ -29,6 +29,11 @@ class ExamState {
   ExamQuestion? get currentQuestion =>
       (currentIndex < questions.length) ? questions[currentIndex] : null;
 
+  double get scorePercentage {
+    if (totalAnswered == 0) return 0;
+    return (correctCount / totalAnswered) * 100;
+  }
+
   ExamState copyWith({
     bool? isActive,
     List<ExamQuestion>? questions,
@@ -50,7 +55,7 @@ class ExamState {
 
 class ExamQuestion {
   final Ayah targetAyah;
-  final List<Ayah> contextAyat; // الآيات السابقة حسب الصعوبة
+  final List<Ayah> contextAyat;
   final Difficulty difficulty;
 
   ExamQuestion({
@@ -74,30 +79,24 @@ class ExamNotifier extends StateNotifier<ExamState> {
 
   Future<void> startExam(Difficulty difficulty) async {
     final mistakeAyatIds = (await _mistakeRepo.getAllMistakes()).map((m) => m.ayahId).toList();
-    if (mistakeAyatIds.isEmpty) return; // لا أخطاء
+    if (mistakeAyatIds.isEmpty) return;
 
     mistakeAyatIds.shuffle(Random());
+    final limitedIds = mistakeAyatIds.take(15).toList(); // حد أقصى 15 سؤال
+
     List<ExamQuestion> examQuestions = [];
-    for (final id in mistakeAyatIds) {
+    for (final id in limitedIds) {
       final ayah = await _quranRepo.getAyah(id);
       if (ayah == null) continue;
 
-      // جلب آيات السياق حسب الصعوبة
       List<Ayah> context = [];
-      if (difficulty == Difficulty.easy) {
-        // آيتان سابقتان
-        for (int i = 2; i >= 1; i--) {
-          final ctx = await _quranRepo.getAyah(id - i);
-          if (ctx != null) context.add(ctx);
-        }
-      } else if (difficulty == Difficulty.medium) {
-        // آيتان سابقتان
+      if (difficulty == Difficulty.easy || difficulty == Difficulty.medium) {
+        // آيتان سابقتان (أو حسب الاتفاق الأصلي)
         for (int i = 2; i >= 1; i--) {
           final ctx = await _quranRepo.getAyah(id - i);
           if (ctx != null) context.add(ctx);
         }
       } else { // hard
-        // آية واحدة سابقة فقط
         final ctx = await _quranRepo.getAyah(id - 1);
         if (ctx != null) context.add(ctx);
       }
@@ -125,7 +124,6 @@ class ExamNotifier extends StateNotifier<ExamState> {
 
   void answerWrong() {
     if (!state.isActive || state.currentIndex >= state.totalQuestions) return;
-    // زيادة exam_count للآية الحالية
     final ayahId = state.currentQuestion?.targetAyah.id;
     if (ayahId != null) {
       _mistakeRepo.addExamMistake(ayahId);
@@ -143,11 +141,6 @@ class ExamNotifier extends StateNotifier<ExamState> {
 
   void finishExam() {
     state = state.copyWith(finished: true, isActive: false);
-  }
-
-  double get scorePercentage {
-    if (state.totalAnswered == 0) return 0;
-    return (state.correctCount / state.totalAnswered) * 100;
   }
 
   void reset() {

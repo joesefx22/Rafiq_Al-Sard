@@ -9,7 +9,7 @@ class MistakeRepository {
     final db = await _databaseService.database;
     await db.insert(
       'mistakes',
-      {'ayah_id': ayahId, 'recitation_count': 1, 'exam_count': 0},
+      {'ayah_id': ayahId, 'recitation_count': 0, 'exam_count': 0},
       conflictAlgorithm: ConflictAlgorithm.ignore,
     );
     await db.rawUpdate(
@@ -22,7 +22,7 @@ class MistakeRepository {
     final db = await _databaseService.database;
     await db.insert(
       'mistakes',
-      {'ayah_id': ayahId, 'recitation_count': 0, 'exam_count': 1},
+      {'ayah_id': ayahId, 'recitation_count': 0, 'exam_count': 0},
       conflictAlgorithm: ConflictAlgorithm.ignore,
     );
     await db.rawUpdate(
@@ -64,8 +64,10 @@ class MistakeRepository {
 
   Future<int> getTotalMistakesCount() async {
     final db = await _databaseService.database;
-    final result = await db.rawQuery('SELECT COUNT(*) AS total FROM mistakes');
-    return result.first['total'] as int;
+    final result = await db.rawQuery(
+      'SELECT SUM(recitation_count + exam_count) AS total FROM mistakes'
+    );
+    return (result.first['total'] as int?) ?? 0;
   }
 
   Future<List<Map<String, dynamic>>> getMistakesWithAyah() async {

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import '../core/colors.dart';
+import '../core/app_design.dart';
 import '../core/typography.dart';
 import '../utils/duration_formatter.dart';
 
 class TimerWidget extends StatelessWidget {
   final Duration duration;
-
   const TimerWidget({super.key, required this.duration});
 
   @override
@@ -13,13 +12,13 @@ class TimerWidget extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.glassBg,
+        color: AppDesign.surface.withOpacity(0.6),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.glassBorder),
+        border: Border.all(color: AppDesign.gold.withOpacity(0.4)),
       ),
       child: Text(
         DurationFormatter.format(duration),
-        style: AppTypography.numberMedium(color: AppColors.warmWhite).copyWith(
+        style: AppTypography.numberMedium(color: AppDesign.gold).copyWith(
           fontSize: 18,
           letterSpacing: 1.2,
         ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../core/colors.dart';
+import '../core/app_design.dart';
 import '../core/typography.dart';
 
 class DropdownField<T> extends StatelessWidget {
@@ -23,37 +23,21 @@ class DropdownField<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppColors.glassBg,
+        color: AppDesign.surface.withOpacity(0.5),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.glassBorder),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppDesign.glassBorder),
       ),
       child: DropdownButton<T>(
         value: value,
         isExpanded: true,
         underline: const SizedBox(),
-        icon: const Icon(Icons.keyboard_arrow_down_rounded,
-            color: AppColors.primaryAccent),
-        dropdownColor: AppColors.secondaryBg,
-        hint: Text(
-          hint,
-          style: AppTypography.arabicBody(color: AppColors.mutedText),
-        ),
-        items: items.map((item) {
-          return DropdownMenuItem<T>(
-            value: item,
-            child: Text(
-              itemAsString(item),
-              style: AppTypography.arabicBody(color: AppColors.warmWhite),
-            ),
-          );
-        }).toList(),
+        icon: Icon(Icons.keyboard_arrow_down_rounded, color: AppDesign.gold),
+        dropdownColor: AppDesign.surface,
+        hint: Text(hint, style: AppTypography.arabicBody(color: AppDesign.textSecondary)),
+        items: items.map((item) => DropdownMenuItem<T>(
+          value: item,
+          child: Text(itemAsString(item), style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
+        )).toList(),
         onChanged: onChanged,
       ),
     );

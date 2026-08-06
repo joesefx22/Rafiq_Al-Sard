@@ -10,7 +10,7 @@ class QuranTrackerApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Quran Tracker',
-      theme: AppTheme.dark(),
+      theme: AppTheme.dark,
       home: const HomeScreen(),
     );
   }

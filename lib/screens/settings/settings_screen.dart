@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/colors.dart';
+import '../../core/app_design.dart';
 import '../../core/typography.dart';
 import '../../widgets/animated_button.dart';
 
@@ -9,39 +9,39 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.primaryBg,
+      backgroundColor: AppDesign.bgDeep,
       appBar: AppBar(
-        title: Text('الإعدادات', style: AppTypography.arabicTitle()),
+        title: Text('الإعدادات', style: AppTypography.arabicTitle(color: AppDesign.gold)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppDesign.space16),
         children: [
           _buildTile(
             icon: Icons.delete_forever_rounded,
-            color: AppColors.singleMistakeFg,
+            color: AppDesign.danger,
             title: 'إعادة ضبط جميع الأخطاء',
             onTap: () => _showConfirmDialog(context, 'إعادة ضبط الأخطاء'),
           ),
           _buildTile(
             icon: Icons.delete_outline_rounded,
-            color: Colors.orangeAccent,
+            color: AppDesign.warning,
             title: 'إعادة ضبط المتشابهات',
             onTap: () => _showConfirmDialog(context, 'إعادة ضبط المتشابهات'),
           ),
-          const Divider(color: AppColors.glassBorder, height: 32),
+          const Divider(color: AppDesign.glassBorder, height: 32),
           _buildTile(
             icon: Icons.share_rounded,
-            color: AppColors.primaryAccent,
+            color: AppDesign.gold,
             title: 'تصدير قاعدة البيانات',
-            onTap: () {
-              // وظيفة التصدير
-            },
+            onTap: () {},
           ),
           _buildTile(
             icon: Icons.info_outline_rounded,
-            color: AppColors.mutedText,
+            color: AppDesign.textSecondary,
             title: 'عن التطبيق',
-            subtitle: 'Quran Tracker v1.0',
+            subtitle: 'رفيق السرد v1.0',
           ),
         ],
       ),
@@ -56,24 +56,24 @@ class SettingsScreen extends StatelessWidget {
     VoidCallback? onTap,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppDesign.space12),
       decoration: BoxDecoration(
-        color: AppColors.glassBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.glassBorder),
+        color: AppDesign.surface.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(AppDesign.radius14),
+        border: Border.all(color: AppDesign.glassBorder),
       ),
       child: ListTile(
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: color.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppDesign.radius10),
           ),
           child: Icon(icon, color: color),
         ),
-        title: Text(title, style: AppTypography.arabicBody()),
-        subtitle: subtitle != null ? Text(subtitle, style: AppTypography.caption()) : null,
-        trailing: const Icon(Icons.arrow_forward_ios, color: AppColors.mutedText, size: 16),
+        title: Text(title, style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
+        subtitle: subtitle != null ? Text(subtitle, style: AppTypography.caption(color: AppDesign.textSecondary)) : null,
+        trailing: Icon(Icons.arrow_forward_ios, color: AppDesign.textSecondary, size: 16),
         onTap: onTap,
       ),
     );
@@ -83,21 +83,18 @@ class SettingsScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.secondaryBg,
-        title: Text(action, style: AppTypography.arabicTitle()),
-        content: Text('هل أنت متأكد من $action؟', style: AppTypography.arabicBody()),
+        backgroundColor: AppDesign.surface,
+        title: Text(action, style: AppTypography.arabicTitle(color: AppDesign.gold)),
+        content: Text('هل أنت متأكد من $action؟', style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('إلغاء', style: AppTypography.arabicBody()),
+            child: Text('إلغاء', style: AppTypography.arabicBody(color: AppDesign.textSecondary)),
           ),
           AnimatedButton(
-            backgroundColor: AppColors.singleMistakeBg,
-            onPressed: () {
-              // تنفيذ الإعادة
-              Navigator.pop(ctx);
-            },
-            child: Text('تأكيد', style: AppTypography.arabicBody(color: AppColors.singleMistakeFg)),
+            backgroundColor: AppDesign.danger.withOpacity(0.2),
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('تأكيد', style: AppTypography.arabicBody(color: AppDesign.danger)),
           ),
         ],
       ),

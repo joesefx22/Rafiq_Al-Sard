@@ -1,5 +1,6 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../core/colors.dart';
+import '../core/app_design.dart';
 
 class PremiumCard extends StatelessWidget {
   final Widget child;
@@ -20,24 +21,24 @@ class PremiumCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: margin ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: padding ?? const EdgeInsets.all(16),
+      margin: margin ?? const EdgeInsets.symmetric(horizontal: AppDesign.space16, vertical: AppDesign.space8),
+      padding: padding ?? const EdgeInsets.all(AppDesign.space16),
       decoration: BoxDecoration(
-        color: AppColors.glassBg,
-        borderRadius: borderRadius ?? BorderRadius.circular(16),
+        color: AppDesign.surface.withOpacity(0.7),
+        borderRadius: borderRadius ?? BorderRadius.circular(AppDesign.radius16),
         border: Border.all(
-          color: borderColor ?? AppColors.glassBorder,
+          color: borderColor ?? AppDesign.gold.withOpacity(0.2),
           width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.4),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        boxShadow: AppDesign.shadowSoft,
       ),
-      child: child,
+      child: ClipRRect(
+        borderRadius: borderRadius ?? BorderRadius.circular(AppDesign.radius16),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+          child: child,
+        ),
+      ),
     );
   }
 }

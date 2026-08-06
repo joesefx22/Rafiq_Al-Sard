@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import '../core/colors.dart';
+import '../core/app_design.dart';
 
 class AnimatedButton extends StatefulWidget {
   final Widget child;
   final VoidCallback? onPressed;
   final Color? backgroundColor;
   final BorderRadiusGeometry? borderRadius;
-  final EdgeInsetsGeometry? padding; // أضفنا padding للتخصيص
-  final double scaleAmount; // مقدار التصغير
+  final EdgeInsetsGeometry? padding;
+  final double scaleAmount;
 
   const AnimatedButton({
     super.key,
@@ -16,7 +16,7 @@ class AnimatedButton extends StatefulWidget {
     this.backgroundColor,
     this.borderRadius,
     this.padding,
-    this.scaleAmount = 0.95,
+    this.scaleAmount = 0.97,
   });
 
   @override
@@ -33,7 +33,7 @@ class _AnimatedButtonState extends State<AnimatedButton>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 120),
+      duration: AppDesign.microDuration,
     );
     _scaleAnim = Tween<double>(begin: 1.0, end: widget.scaleAmount).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
@@ -46,19 +46,11 @@ class _AnimatedButtonState extends State<AnimatedButton>
     super.dispose();
   }
 
-  void _onTapDown(TapDownDetails details) {
-    _controller.forward();
+  void _onTapDown(TapDownDetails d) => _controller.forward();
+  void _onTapUp(TapUpDetails d) {
+    _controller.reverse().then((_) => widget.onPressed?.call());
   }
-
-  void _onTapUp(TapUpDetails details) {
-    _controller.reverse().then((_) {
-      widget.onPressed?.call();
-    });
-  }
-
-  void _onTapCancel() {
-    _controller.reverse();
-  }
+  void _onTapCancel() => _controller.reverse();
 
   @override
   Widget build(BuildContext context) {
@@ -72,19 +64,12 @@ class _AnimatedButtonState extends State<AnimatedButton>
           scale: _scaleAnim.value,
           child: Container(
             decoration: BoxDecoration(
-              color: widget.backgroundColor ?? AppColors.primaryAccent,
-              borderRadius: widget.borderRadius ?? BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: (widget.backgroundColor ?? AppColors.primaryAccent)
-                      .withOpacity(0.2),
-                  blurRadius: 12,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+              color: widget.backgroundColor ?? AppDesign.gold,
+              borderRadius: widget.borderRadius ?? BorderRadius.circular(AppDesign.radius12),
+              boxShadow: AppDesign.shadowSoft,
             ),
             padding: widget.padding ??
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             child: widget.child,
           ),
         ),

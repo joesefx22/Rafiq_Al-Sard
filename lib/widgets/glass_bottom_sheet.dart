@@ -1,25 +1,20 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../core/colors.dart';
+import '../core/app_design.dart';
 
 class GlassBottomSheet extends StatelessWidget {
   final Widget child;
-
   const GlassBottomSheet({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.glassBg,
+        color: AppDesign.surface.withOpacity(0.9),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        border: Border.all(color: AppColors.glassBorder, width: 0.5),
+        border: Border.all(color: AppDesign.gold.withOpacity(0.3), width: 0.5),
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.5),
-            blurRadius: 30,
-            offset: const Offset(0, -5),
-          ),
+          BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, -5)),
         ],
       ),
       child: ClipRRect(

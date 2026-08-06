@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/colors.dart';
+import '../../core/app_design.dart';
 import '../../core/typography.dart';
 import '../../models/mistake.dart';
 import '../../repositories/quran_repository.dart';
@@ -10,7 +10,6 @@ import '../../widgets/animated_button.dart';
 
 class MistakeDetailsScreen extends ConsumerStatefulWidget {
   final Mistake mistake;
-
   const MistakeDetailsScreen({super.key, required this.mistake});
 
   @override
@@ -44,49 +43,52 @@ class _MistakeDetailsScreenState extends ConsumerState<MistakeDetailsScreen> {
     final note = notesNotifier.getNoteByAyahId(widget.mistake.ayahId);
 
     return Scaffold(
-      backgroundColor: AppColors.primaryBg,
+      backgroundColor: AppDesign.bgDeep,
       appBar: AppBar(
-        title: Text('$_soraName • ${widget.mistake.ayahId}', style: AppTypography.arabicTitle()),
+        title: Text('$_soraName • ${widget.mistake.ayahId}', style: AppTypography.arabicTitle(color: AppDesign.gold)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppDesign.space16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             PremiumCard(
               margin: EdgeInsets.zero,
-              child: Text(_ayahText, textAlign: TextAlign.right, style: AppTypography.quranAyah()),
+              child: Text(_ayahText, textAlign: TextAlign.right,
+                  style: AppTypography.quranAyah(color: AppDesign.textPrimary)),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppDesign.space20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                _buildStat('أخطاء التسميع', widget.mistake.recitationCount, AppColors.goldAccent),
-                _buildStat('أخطاء الامتحانات', widget.mistake.examCount, AppColors.singleMistakeFg),
-                _buildStat('المجموع', widget.mistake.totalErrors, AppColors.primaryAccent),
+                _buildStat('أخطاء التسميع', widget.mistake.recitationCount, AppDesign.gold),
+                _buildStat('أخطاء الامتحانات', widget.mistake.examCount, AppDesign.danger),
+                _buildStat('المجموع', widget.mistake.totalErrors, AppDesign.softBlue),
               ],
             ),
-            const SizedBox(height: 24),
-            Text('الملاحظة:', style: AppTypography.arabicTitle(color: AppColors.noteHighlightFg)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppDesign.space24),
+            Text('الملاحظة:', style: AppTypography.arabicTitle(color: AppDesign.gold)),
+            const SizedBox(height: AppDesign.space8),
             PremiumCard(
               margin: EdgeInsets.zero,
               padding: const EdgeInsets.all(12),
               child: Text(
                 note?.content ?? 'لا توجد ملاحظة',
-                style: AppTypography.arabicBody(),
+                style: AppTypography.arabicBody(color: AppDesign.textSecondary),
               ),
             ),
             const Spacer(),
             AnimatedButton(
-              backgroundColor: AppColors.noteHighlight,
+              backgroundColor: AppDesign.gold.withOpacity(0.2),
               onPressed: () => _editNote(note?.content ?? ''),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.edit, color: AppColors.noteHighlightFg),
-                  const SizedBox(width: 8),
-                  Text('تعديل الملاحظة', style: AppTypography.arabicBody(color: AppColors.noteHighlightFg)),
+                  Icon(Icons.edit, color: AppDesign.gold),
+                  const SizedBox(width: AppDesign.space8),
+                  Text('تعديل الملاحظة', style: AppTypography.arabicBody(color: AppDesign.gold)),
                 ],
               ),
             ),
@@ -100,7 +102,7 @@ class _MistakeDetailsScreenState extends ConsumerState<MistakeDetailsScreen> {
     return Column(
       children: [
         Text('$value', style: AppTypography.numberMedium(color: color)),
-        Text(label, style: AppTypography.caption()),
+        Text(label, style: AppTypography.caption(color: AppDesign.textSecondary)),
       ],
     );
   }
@@ -110,16 +112,16 @@ class _MistakeDetailsScreenState extends ConsumerState<MistakeDetailsScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: AppColors.secondaryBg,
-        title: Text('تعديل الملاحظة', style: AppTypography.arabicTitle()),
+        backgroundColor: AppDesign.surface,
+        title: Text('تعديل الملاحظة', style: AppTypography.arabicTitle(color: AppDesign.gold)),
         content: TextField(
           controller: controller,
           maxLines: 3,
-          style: AppTypography.arabicBody(),
+          style: AppTypography.arabicBody(color: AppDesign.textPrimary),
           decoration: InputDecoration(
             hintText: 'ملاحظة...',
-            hintStyle: AppTypography.caption(),
-            fillColor: AppColors.tertiaryBg,
+            hintStyle: AppTypography.caption(color: AppDesign.textSecondary),
+            fillColor: AppDesign.surfaceLight,
             filled: true,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
           ),
@@ -137,7 +139,7 @@ class _MistakeDetailsScreenState extends ConsumerState<MistakeDetailsScreen> {
               Navigator.pop(context);
               setState(() {});
             },
-            child: Text('حفظ', style: AppTypography.arabicBody(color: Colors.white)),
+            child: Text('حفظ', style: AppTypography.arabicBody(color: AppDesign.bgDeep)),
           ),
         ],
       ),

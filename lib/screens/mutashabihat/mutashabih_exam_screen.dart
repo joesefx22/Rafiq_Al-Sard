@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/colors.dart';
+import '../../core/app_design.dart';
 import '../../core/typography.dart';
 import '../../providers/mutashabih_provider.dart';
 import '../../repositories/quran_repository.dart';
@@ -30,14 +30,13 @@ class _MutashabihExamScreenState extends ConsumerState<MutashabihExamScreen> {
     final current = state.examItems.isNotEmpty && state.currentExamIndex < state.examItems.length
         ? state.examItems[state.currentExamIndex]
         : null;
-    if (current != null) {
-      selectedSoras = List.filled(current.group.ayahIds.length, 0);
-    }
+    if (current != null) selectedSoras = List.filled(current.group.ayahIds.length, 0);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final notifier = ref.read(mutashabihatProvider.notifier);
-    notifier.submitAnswer(selectedSoras.where((s) => s > 0).toList());
+    await notifier.submitAnswer(selectedSoras.where((s) => s > 0).toList());
+    if (!mounted) return;
     if (ref.read(mutashabihatProvider).examFinished) {
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MutashabihResultScreen()));
     } else {
@@ -49,34 +48,37 @@ class _MutashabihExamScreenState extends ConsumerState<MutashabihExamScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(mutashabihatProvider);
-    if (!state.examActive || state.currentExamIndex >= state.examItems.length) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
+    if (!state.examActive || state.currentExamIndex >= state.examItems.length)
+      return Scaffold(body: Center(child: CircularProgressIndicator(color: AppDesign.gold)));
 
     final currentItem = state.examItems[state.currentExamIndex];
     final group = currentItem.group;
 
     return Scaffold(
-      backgroundColor: AppColors.primaryBg,
+      backgroundColor: AppDesign.bgDeep,
       appBar: AppBar(
-        title: Text('السؤال ${state.currentExamIndex + 1} / ${state.examItems.length}', style: AppTypography.arabicBody()),
+        title: Text('السؤال ${state.currentExamIndex + 1} / ${state.examItems.length}',
+            style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('اختر السور التي وردت فيها هذه المتشابهة:', style: AppTypography.arabicTitle(color: AppColors.primaryAccent)),
+            Text('اختر السور التي وردت فيها هذه المتشابهة:',
+                style: AppTypography.arabicTitle(color: AppDesign.gold)),
             const SizedBox(height: 12),
             FutureBuilder<String>(
               future: _getAyahText(group.ayahIds.first),
               builder: (context, snapshot) {
-                if (snapshot.hasData) {
+                if (snapshot.hasData)
                   return PremiumCard(
                     margin: EdgeInsets.zero,
-                    child: Text(snapshot.data!, textAlign: TextAlign.right, style: AppTypography.quranAyah()),
+                    child: Text(snapshot.data!, textAlign: TextAlign.right,
+                        style: AppTypography.quranAyah(color: AppDesign.textPrimary)),
                   );
-                }
                 return const SizedBox.shrink();
               },
             ),
@@ -84,38 +86,34 @@ class _MutashabihExamScreenState extends ConsumerState<MutashabihExamScreen> {
             Expanded(
               child: ListView.builder(
                 itemCount: group.ayahIds.length,
-                itemBuilder: (context, index) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Text('الموضع ${index + 1}', style: AppTypography.caption()),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _SuraDropdown(
-                            selectedSora: selectedSoras[index],
-                            onChanged: (sora) {
-                              setState(() => selectedSoras[index] = sora);
-                            },
-                          ),
+                itemBuilder: (context, index) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Text('الموضع ${index + 1}', style: AppTypography.caption(color: AppDesign.textSecondary)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _SuraDropdown(
+                          selectedSora: selectedSoras[index],
+                          onChanged: (sora) => setState(() => selectedSoras[index] = sora),
                         ),
-                      ],
-                    ),
-                  );
-                },
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
             AnimatedButton(
-              backgroundColor: AppColors.primaryAccent,
+              backgroundColor: AppDesign.gold,
               onPressed: _submit,
-              child: Text('تسليم', style: AppTypography.arabicBody(color: Colors.white)),
+              child: Text('تسليم', style: AppTypography.arabicBody(color: AppDesign.bgDeep)),
             ),
             TextButton(
               onPressed: () {
                 ref.read(mutashabihatProvider.notifier).finishExam();
                 Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MutashabihResultScreen()));
               },
-              child: Text('إنهاء الاختبار', style: AppTypography.arabicBody(color: AppColors.mutedText)),
+              child: Text('إنهاء الاختبار', style: AppTypography.arabicBody(color: AppDesign.textSecondary)),
             ),
           ],
         ),
@@ -132,7 +130,6 @@ class _MutashabihExamScreenState extends ConsumerState<MutashabihExamScreen> {
 class _SuraDropdown extends StatelessWidget {
   final int selectedSora;
   final Function(int) onChanged;
-
   const _SuraDropdown({required this.selectedSora, required this.onChanged});
 
   @override
@@ -140,16 +137,15 @@ class _SuraDropdown extends StatelessWidget {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: QuranRepository().getAllSurahs(),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) return const SizedBox(height: 40, child: Center(child: CircularProgressIndicator()));
+        if (!snapshot.hasData)
+          return SizedBox(height: 40, child: Center(child: CircularProgressIndicator()));
         final surahs = snapshot.data!;
         return DropdownField<Map<String, dynamic>>(
           hint: 'اختر السورة',
           items: surahs,
           value: surahs.firstWhere((s) => s['sora'] == selectedSora, orElse: () => surahs.first),
           itemAsString: (item) => item['sora_name'],
-          onChanged: (val) {
-            if (val != null) onChanged(val['sora']);
-          },
+          onChanged: (val) { if (val != null) onChanged(val['sora']); },
         );
       },
     );

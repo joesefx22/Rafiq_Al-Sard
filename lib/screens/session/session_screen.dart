@@ -7,8 +7,7 @@ import '../../providers/session_provider.dart';
 import '../../providers/mistakes_provider.dart';
 import '../../providers/notes_provider.dart';
 import '../../repositories/quran_repository.dart';
-import '../../widgets/ayah_card.dart';
-import '../../widgets/ayah_bottom_sheet.dart';
+import '../../widgets/mushaf_page.dart';
 import '../../widgets/timer_widget.dart';
 import 'end_session_dialog.dart';
 
@@ -22,28 +21,40 @@ class SessionScreen extends ConsumerStatefulWidget {
 
 class _SessionScreenState extends ConsumerState<SessionScreen> {
   final QuranRepository _quranRepo = QuranRepository();
-  List<Ayah> ayat = [];
+  List<Ayah> currentPageAyat = [];
   int currentPage = 1;
   bool pageLoading = false;
+  late PageController _pageController;
 
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(initialPage: widget.initialPage - 1);
+    currentPage = widget.initialPage;
     Future.microtask(() {
-      ref.read(sessionProvider.notifier).start(page: widget.initialPage);
-      currentPage = widget.initialPage;
+      ref.read(sessionProvider.notifier).start(page: currentPage);
       _loadPage(currentPage);
     });
   }
 
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadPage(int page) async {
     setState(() => pageLoading = true);
-    final loaded = await _quranRepo.getPage(page);
-    if (mounted) {
-      setState(() {
-        ayat = loaded;
-        pageLoading = false;
-      });
+    try {
+      final ayat = await _quranRepo.getPage(page);
+      if (mounted) {
+        setState(() {
+          currentPageAyat = ayat;
+          pageLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => pageLoading = false);
     }
   }
 
@@ -51,8 +62,13 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     final notifier = ref.read(sessionProvider.notifier);
     final state = ref.read(sessionProvider);
     if (!state.isRunning) return;
-    final newPage = (state.currentPage + delta).clamp(1, 604);
+    int newPage = (state.currentPage + delta).clamp(1, 604);
     notifier.changePage(newPage);
+    _pageController.animateToPage(
+      newPage - 1,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
     setState(() => currentPage = newPage);
     _loadPage(newPage);
   }
@@ -120,9 +136,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
                 ref.read(notesProvider.notifier).saveNote(
-                  ayahId: ayah.id,
-                  content: controller.text.trim(),
-                );
+                      ayahId: ayah.id,
+                      content: controller.text.trim(),
+                    );
               }
               Navigator.pop(ctx);
             },
@@ -152,7 +168,16 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   @override
   Widget build(BuildContext context) {
     final sessionState = ref.watch(sessionProvider);
-    final mistakesState = ref.watch(mistakesProvider);
+
+    // تجميع بيانات الأخطاء والملاحظات للصفحة الحالية
+    final mistakeCounts = <int, int>{};
+    final hasNoteMap = <int, bool>{};
+    for (final ayah in currentPageAyat) {
+      final m = ref.read(mistakesProvider.notifier).getMistakeByAyahId(ayah.id);
+      mistakeCounts[ayah.id] = m?.totalErrors ?? 0;
+      hasNoteMap[ayah.id] =
+          ref.read(notesProvider.notifier).getNoteByAyahId(ayah.id) != null;
+    }
 
     return Scaffold(
       backgroundColor: AppColors.primaryBg,
@@ -179,18 +204,24 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       ),
       body: pageLoading
           ? const Center(child: CircularProgressIndicator())
-          : ListView.builder(
-              padding: const EdgeInsets.only(top: 8, bottom: 120),
-              itemCount: ayat.length,
+          : PageView.builder(
+              controller: _pageController,
+              reverse: true, // تنقل من اليمين لليسار (مثل الكتاب العربي)
+              itemCount: 604,
+              onPageChanged: (index) {
+                final newPage = index + 1;
+                if (newPage != currentPage) {
+                  ref.read(sessionProvider.notifier).changePage(newPage);
+                  setState(() => currentPage = newPage);
+                  _loadPage(newPage);
+                }
+              },
               itemBuilder: (context, index) {
-                final ayah = ayat[index];
-                final mistake = mistakesState.getMistakeByAyahId(ayah.id);
-                return AyahCardV2( // الفئة من ملف ayah_card.dart
-                  ayahNumber: ayah.ayaNo,
-                  text: ayah.ayaText,
-                  mistakeCount: mistake?.totalErrors ?? 0,
-                  hasNote: ref.read(notesProvider).getNoteByAyahId(ayah.id) != null,
-                  onTap: () => _onAyahTap(ayah),
+                return MushafPage(
+                  pageAyat: currentPageAyat,
+                  mistakeCounts: mistakeCounts,
+                  hasNoteMap: hasNoteMap,
+                  onAyahTap: _onAyahTap,
                 );
               },
             ),
