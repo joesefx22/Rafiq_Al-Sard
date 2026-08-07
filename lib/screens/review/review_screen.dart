@@ -12,6 +12,7 @@ import '../../widgets/mistake_tile.dart';
 import '../../widgets/note_tile.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/premium_card.dart';
+import '../../widgets/animated_button.dart'; // ← تمت الإضافة
 import 'mistake_details_screen.dart';
 import 'session_details_screen.dart';
 
@@ -58,7 +59,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
           indicatorColor: AppDesign.gold,
           labelColor: AppDesign.gold,
           unselectedLabelColor: AppDesign.textSecondary,
-          tabs: const [Tab(text: 'الأخطاء'), Tab(text: 'الملاحظات'), Tab(text: 'الجلسات')],
+          tabs: const [
+            Tab(text: 'الأخطاء'),
+            Tab(text: 'الملاحظات'),
+            Tab(text: 'الجلسات'),
+          ],
         ),
       ),
       body: TabBarView(
@@ -73,9 +78,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   }
 
   Widget _buildMistakesTab(MistakesState state) {
-    if (state.isLoading) return Center(child: CircularProgressIndicator(color: AppDesign.gold));
-    if (state.mistakes.isEmpty)
-      return const EmptyState(message: 'ما شاء الله! لا توجد أخطاء مسجلة 🌱', icon: Icons.verified_outlined);
+    if (state.isLoading) {
+      return Center(child: CircularProgressIndicator(color: AppDesign.gold));
+    }
+    if (state.mistakes.isEmpty) {
+      return const EmptyState(
+        message: 'ما شاء الله! لا توجد أخطاء مسجلة 🌱',
+        icon: Icons.verified_outlined,
+      );
+    }
     return Column(
       children: [
         _buildMistakesSummary(state.mistakes),
@@ -83,11 +94,20 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
           child: ListView.builder(
             padding: const EdgeInsets.all(8),
             itemCount: state.mistakes.length,
-            itemBuilder: (context, index) => MistakeTile(
-              mistake: state.mistakes[index],
-              onTap: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => MistakeDetailsScreen(mistake: state.mistakes[index]))),
-            ),
+            itemBuilder: (context, index) {
+              final mistake = state.mistakes[index];
+              return MistakeTile(
+                mistake: mistake,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => MistakeDetailsScreen(mistake: mistake),
+                    ),
+                  );
+                },
+              );
+            },
           ),
         ),
       ],
@@ -95,8 +115,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   }
 
   Widget _buildNotesTab(NotesState state) {
-    if (state.isLoading) return Center(child: CircularProgressIndicator(color: AppDesign.gold));
-    if (state.notes.isEmpty) return const EmptyState(message: 'لا توجد ملاحظات', icon: Icons.note_add_outlined);
+    if (state.isLoading) {
+      return Center(child: CircularProgressIndicator(color: AppDesign.gold));
+    }
+    if (state.notes.isEmpty) {
+      return const EmptyState(message: 'لا توجد ملاحظات', icon: Icons.note_add_outlined);
+    }
     return Column(
       children: [
         _buildNotesSummary(state.notes),
@@ -104,10 +128,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
           child: ListView.builder(
             padding: const EdgeInsets.all(8),
             itemCount: state.notes.length,
-            itemBuilder: (context, index) => NoteTile(
-              note: state.notes[index],
-              onTap: () => _editNoteDialog(state.notes[index]),
-            ),
+            itemBuilder: (context, index) {
+              final note = state.notes[index];
+              return NoteTile(
+                note: note,
+                onTap: () => _editNoteDialog(note),
+              );
+            },
           ),
         ),
       ],
@@ -170,16 +197,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
             hintStyle: AppTypography.caption(color: AppDesign.textSecondary),
             fillColor: AppDesign.surfaceLight,
             filled: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none,
+            ),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('إلغاء', style: AppTypography.arabicBody(color: AppDesign.textSecondary)),
+          ),
           AnimatedButton(
             backgroundColor: AppDesign.gold,
             onPressed: () {
-              if (controller.text.trim().isNotEmpty)
-                ref.read(notesProvider.notifier).saveNote(ayahId: note.ayahId, content: controller.text.trim());
+              if (controller.text.trim().isNotEmpty) {
+                ref.read(notesProvider.notifier).saveNote(
+                      ayahId: note.ayahId,
+                      content: controller.text.trim(),
+                    );
+              }
               Navigator.pop(ctx);
             },
             child: Text('حفظ', style: AppTypography.arabicBody(color: AppDesign.bgDeep)),
@@ -190,8 +227,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   }
 }
 
+// ========== تبويب الجلسات ==========
 class _SessionsTab extends ConsumerStatefulWidget {
   const _SessionsTab();
+
   @override
   ConsumerState<_SessionsTab> createState() => _SessionsTabState();
 }
@@ -202,39 +241,70 @@ class _SessionsTabState extends ConsumerState<_SessionsTab> {
   bool isLoading = true;
 
   @override
-  void initState() { super.initState(); _loadSessions(); }
+  void initState() {
+    super.initState();
+    _loadSessions();
+  }
 
   Future<void> _loadSessions() async {
     try {
       final list = await _sessionRepo.getAllSessions();
-      if (mounted) setState(() { sessions = list; isLoading = false; });
-    } catch (_) { if (mounted) setState(() => isLoading = false); }
+      if (mounted) {
+        setState(() {
+          sessions = list;
+          isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => isLoading = false);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) return Center(child: CircularProgressIndicator(color: AppDesign.gold));
-    if (sessions.isEmpty) return const EmptyState(message: 'لا توجد جلسات سابقة', icon: Icons.history);
+    if (isLoading) {
+      return Center(child: CircularProgressIndicator(color: AppDesign.gold));
+    }
+    if (sessions.isEmpty) {
+      return const EmptyState(message: 'لا توجد جلسات سابقة', icon: Icons.history);
+    }
     return Column(
       children: [
         PremiumCard(
           margin: const EdgeInsets.all(12),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.history, color: AppDesign.gold), const SizedBox(width: 10),
-            Text('${sessions.length} جلسة مسجلة', style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
-          ]),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.history, color: AppDesign.gold),
+              const SizedBox(width: 10),
+              Text(
+                '${sessions.length} جلسة مسجلة',
+                style: AppTypography.arabicBody(color: AppDesign.textPrimary),
+              ),
+            ],
+          ),
         ),
         Expanded(
           child: ListView.builder(
+            padding: const EdgeInsets.only(top: 4),
             itemCount: sessions.length,
             itemBuilder: (context, index) {
               final s = sessions[index];
               return PremiumCard(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: ListTile(
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => SessionDetailsScreen(session: s))),
-                  title: Text('جلسة ${s.id}', style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => SessionDetailsScreen(session: s)),
+                    );
+                  },
+                  title: Text(
+                    'جلسة ${s.id}',
+                    style: AppTypography.arabicBody(color: AppDesign.textPrimary),
+                  ),
                   subtitle: Text(
                     'صفحة ${s.startPage} → ${s.endPage}  •  ${s.mistakesCount} خطأ',
                     style: AppTypography.caption(color: AppDesign.textSecondary),

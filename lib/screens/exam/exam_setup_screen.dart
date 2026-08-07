@@ -29,25 +29,29 @@ class _ExamSetupScreenState extends ConsumerState<ExamSetupScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.quiz_outlined, size: 80, color: AppDesign.gold.withOpacity(0.7)),
+              Icon(Icons.quiz_outlined, size: 80, color: AppDesign.gold.withValues(alpha: 0.7)),
               const SizedBox(height: AppDesign.space24),
               Text(
                 'اختبر نفسك في الآيات التي أخطأت فيها سابقاً',
                 textAlign: TextAlign.center,
                 style: AppTypography.arabicBody(color: AppDesign.textSecondary),
               ),
-              const SizedBox(height: AppDesign.space40),
+              const SizedBox(height: 40), // تم التصحيح
               AnimatedButton(
                 backgroundColor: AppDesign.gold,
                 onPressed: () async {
                   await ref.read(examProvider.notifier).startExam(Difficulty.medium);
                   if (!mounted) return;
                   if (ref.read(examProvider).questions.isNotEmpty) {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamScreen()));
+                    if (mounted) { // تأكيد آخر للسياق
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamScreen()));
+                    }
                   } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('لا توجد أخطاء للاختبار')),
-                    );
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('لا توجد أخطاء للاختبار')),
+                      );
+                    }
                   }
                 },
                 child: Text('ابدأ الاختبار', style: AppTypography.arabicBody(color: AppDesign.bgDeep)),

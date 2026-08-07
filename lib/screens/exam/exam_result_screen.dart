@@ -4,7 +4,7 @@ import '../../core/app_design.dart';
 import '../../core/typography.dart';
 import '../../providers/exam_provider.dart';
 import '../../widgets/hero_card.dart';
-import '../../widgets/subtle_button.dart';
+import '../../widgets/animated_button.dart'; // تم استبدال subtle_button
 
 class ExamResultScreen extends ConsumerWidget {
   const ExamResultScreen({super.key});
@@ -66,7 +66,7 @@ class ExamResultScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppDesign.space32),
-              SubtleButton(
+              AnimatedButton(
                 backgroundColor: AppDesign.gold,
                 onPressed: () {
                   ref.read(examProvider.notifier).reset();

@@ -67,8 +67,12 @@ class _MutashabihExamScreenState extends ConsumerState<MutashabihExamScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (group.title != null) ...[
+              Text(group.title!, style: AppTypography.arabicTitle(color: AppDesign.gold)),
+              const SizedBox(height: 12),
+            ],
             Text('اختر السور التي وردت فيها هذه المتشابهة:',
-                style: AppTypography.arabicTitle(color: AppDesign.gold)),
+                style: AppTypography.arabicTitle(color: AppDesign.textPrimary)),
             const SizedBox(height: 12),
             FutureBuilder<String>(
               future: _getAyahText(group.ayahIds.first),
@@ -140,12 +144,22 @@ class _SuraDropdown extends StatelessWidget {
         if (!snapshot.hasData)
           return SizedBox(height: 40, child: Center(child: CircularProgressIndicator()));
         final surahs = snapshot.data!;
+
+        Map<String, dynamic>? currentValue;
+        if (selectedSora > 0) {
+          try {
+            currentValue = surahs.firstWhere((s) => s['sora'] == selectedSora);
+          } catch (_) {
+            currentValue = null;
+          }
+        }
+
         return DropdownField<Map<String, dynamic>>(
           hint: 'اختر السورة',
           items: surahs,
-          value: surahs.firstWhere((s) => s['sora'] == selectedSora, orElse: () => surahs.first),
-          itemAsString: (item) => item['sora_name'],
-          onChanged: (val) { if (val != null) onChanged(val['sora']); },
+          value: currentValue,
+          itemAsString: (item) => item['sora_name'] as String,
+          onChanged: (val) { if (val != null) onChanged(val['sora'] as int); },
         );
       },
     );

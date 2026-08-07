@@ -71,7 +71,31 @@ class _MutashabihatScreenState extends ConsumerState<MutashabihatScreen> {
                                   ),
                                   IconButton(
                                     icon: Icon(Icons.delete_outline, color: AppDesign.danger),
-                                    onPressed: () => ref.read(mutashabihatProvider.notifier).deleteGroup(group.id),
+                                    onPressed: () {
+                                      showDialog(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          backgroundColor: AppDesign.surface,
+                                          title: Text('تأكيد الحذف', style: AppTypography.arabicTitle(color: AppDesign.danger)),
+                                          content: Text('هل أنت متأكد من حذف هذه المتشابهة نهائياً؟',
+                                              style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () => Navigator.pop(ctx),
+                                              child: Text('إلغاء', style: AppTypography.arabicBody(color: AppDesign.textSecondary)),
+                                            ),
+                                            ElevatedButton(
+                                              style: ElevatedButton.styleFrom(backgroundColor: AppDesign.dangerBg),
+                                              onPressed: () {
+                                                ref.read(mutashabihatProvider.notifier).deleteGroup(group.id);
+                                                Navigator.pop(ctx);
+                                              },
+                                              child: Text('حذف', style: AppTypography.arabicBody(color: AppDesign.danger)),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ],
                               ),

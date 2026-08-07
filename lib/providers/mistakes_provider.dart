@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/mistake.dart';
 import '../repositories/mistake_repository.dart';
-import 'dart:async';
 
 class MistakesState {
   final List<Mistake> mistakes;
@@ -43,12 +42,41 @@ class MistakesNotifier extends StateNotifier<MistakesState> {
   }
 
   Future<void> addRecitationMistake(int ayahId) async {
+    // تحديث محلي فوري لتحسين تجربة المستخدم
+    final currentMistakes = List<Mistake>.from(state.mistakes);
+    final index = currentMistakes.indexWhere((m) => m.ayahId == ayahId);
+    if (index != -1) {
+      final old = currentMistakes[index];
+      currentMistakes[index] = Mistake(
+        ayahId: old.ayahId,
+        recitationCount: old.recitationCount + 1,
+        examCount: old.examCount,
+      );
+    } else {
+      currentMistakes.add(Mistake(ayahId: ayahId, recitationCount: 1, examCount: 0));
+    }
+    state = state.copyWith(mistakes: currentMistakes);
+
+    // ثم المزامنة مع قاعدة البيانات
     await _repo.addRecitationMistake(ayahId);
-    // تحديث القائمة بعد الإضافة (للتأكد من ظهور الخطأ الجديد)
     await loadMistakes();
   }
 
   Future<void> addExamMistake(int ayahId) async {
+    final currentMistakes = List<Mistake>.from(state.mistakes);
+    final index = currentMistakes.indexWhere((m) => m.ayahId == ayahId);
+    if (index != -1) {
+      final old = currentMistakes[index];
+      currentMistakes[index] = Mistake(
+        ayahId: old.ayahId,
+        recitationCount: old.recitationCount,
+        examCount: old.examCount + 1,
+      );
+    } else {
+      currentMistakes.add(Mistake(ayahId: ayahId, recitationCount: 0, examCount: 1));
+    }
+    state = state.copyWith(mistakes: currentMistakes);
+
     await _repo.addExamMistake(ayahId);
     await loadMistakes();
   }

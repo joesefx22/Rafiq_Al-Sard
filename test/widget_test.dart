@@ -1,30 +1,41 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:quran_tracker/main.dart';
+import 'package:rafiq_al_sard/app.dart';
+import 'package:rafiq_al_sard/screens/splash_screen.dart';
+import 'package:rafiq_al_sard/screens/home/home_screen.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Splash screen appears and navigates to HomeScreen',
+      (WidgetTester tester) async {
+    // بناء التطبيق مع ProviderScope
+    await tester.pumpWidget(
+      const ProviderScope(child: QuranTrackerApp()),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // شاشة البداية يجب أن تكون موجودة
+    expect(find.byType(SplashScreen), findsOneWidget);
+    // النص الرئيسي يجب أن يكون موجوداً
+    expect(find.text('رفيق السرد'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // بعد 5 ثوانٍ (مدة الأنيميشن + الانتقال)، يجب أن نصل إلى HomeScreen
+    // محاكاة تقدم الوقت: pump مع Duration زمني كافٍ
+    await tester.pumpAndSettle(const Duration(seconds: 5));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // الآن يجب أن نكون في HomeScreen (أو شاشة تحميل إذا كانت قاعدة البيانات بطيئة)
+    // في بيئة الاختبار، قاعدة البيانات قد تفشل، لكن يجب ألا يتعطل التطبيق.
+    // نبحث عن نص معروف في HomeScreen (بغض النظر عن حالة التحميل)
+    expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  testWidgets('Home screen shows loading or main content', (WidgetTester tester) async {
+    // بناء التطبيق مباشرة (بدون Splash للاختبار المباشر)
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: HomeScreen())),
+    );
+
+    // في البداية يجب أن نرى مؤشر تحميل أو المحتوى الرئيسي
+    // بما أن قاعدة البيانات قد لا تكون متاحة في الاختبار، سنكتفي بالتحقق من وجود الـ Scaffold
+    expect(find.byType(Scaffold), findsOneWidget);
   });
 }

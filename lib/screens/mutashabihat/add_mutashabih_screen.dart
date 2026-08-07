@@ -17,6 +17,8 @@ class AddMutashabihScreen extends ConsumerStatefulWidget {
 
 class _AddMutashabihScreenState extends ConsumerState<AddMutashabihScreen> {
   final QuranRepository _quranRepo = QuranRepository();
+  final TextEditingController _titleController = TextEditingController();
+
   int numberOfSlots = 2;
   List<Map<String, dynamic>> surahs = [];
   List<Map<String, dynamic>?> selectedSurahs = [];
@@ -38,9 +40,16 @@ class _AddMutashabihScreenState extends ConsumerState<AddMutashabihScreen> {
 
   void _updateSlots(int newCount) {
     setState(() {
+      if (newCount > selectedSurahs.length) {
+        for (int i = selectedSurahs.length; i < newCount; i++) {
+          selectedSurahs.add(null);
+          selectedAyahs.add(null);
+        }
+      } else if (newCount < selectedSurahs.length) {
+        selectedSurahs = selectedSurahs.sublist(0, newCount);
+        selectedAyahs = selectedAyahs.sublist(0, newCount);
+      }
       numberOfSlots = newCount;
-      selectedSurahs = List.filled(newCount, null);
-      selectedAyahs = List.filled(newCount, null);
     });
   }
 
@@ -52,9 +61,18 @@ class _AddMutashabihScreenState extends ConsumerState<AddMutashabihScreen> {
       return;
     }
     final ayahIds = selectedAyahs.map((a) => a!['id'] as int).toList();
-    await ref.read(mutashabihatProvider.notifier).addGroup(ayahIds: ayahIds);
+    await ref.read(mutashabihatProvider.notifier).addGroup(
+      title: _titleController.text.trim().isEmpty ? null : _titleController.text.trim(),
+      ayahIds: ayahIds,
+    );
     if (!mounted) return;
     Navigator.pop(context);
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    super.dispose();
   }
 
   @override
@@ -73,6 +91,20 @@ class _AddMutashabihScreenState extends ConsumerState<AddMutashabihScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text('عنوان المتشابهة', style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _titleController,
+              style: AppTypography.arabicBody(color: AppDesign.textPrimary),
+              decoration: InputDecoration(
+                hintText: 'مثال: إن الذين آمنوا...',
+                hintStyle: AppTypography.caption(color: AppDesign.textSecondary),
+                fillColor: AppDesign.surfaceLight,
+                filled: true,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              ),
+            ),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Text('عدد المواضع: ', style: AppTypography.arabicBody(color: AppDesign.textPrimary)),
@@ -103,15 +135,22 @@ class _AddMutashabihScreenState extends ConsumerState<AddMutashabihScreen> {
                         hint: 'اختر السورة',
                         items: surahs,
                         itemAsString: (item) => item['sora_name'],
-                        selectedItem: selectedSurahs[index],
+                        selectedItem: index < selectedSurahs.length ? selectedSurahs[index] : null,
                         compareFn: (a, b) => a['sora'] == b['sora'],
-                        onChanged: (val) => setState(() { selectedSurahs[index] = val; selectedAyahs[index] = null; }),
+                        onChanged: (val) => setState(() {
+                          if (index < selectedSurahs.length) {
+                            selectedSurahs[index] = val;
+                            selectedAyahs[index] = null;
+                          }
+                        }),
                       ),
-                      if (selectedSurahs[index] != null) ...[
+                      if (index < selectedSurahs.length && selectedSurahs[index] != null) ...[
                         const SizedBox(height: 8),
                         _AyahDropdown(
                           sora: selectedSurahs[index]!['sora'],
-                          onSelected: (ayah) => setState(() => selectedAyahs[index] = ayah),
+                          onSelected: (ayah) => setState(() {
+                            if (index < selectedAyahs.length) selectedAyahs[index] = ayah;
+                          }),
                         ),
                       ],
                     ],
@@ -146,7 +185,7 @@ class _AyahDropdown extends StatelessWidget {
         return SearchDropdown<Map<String, dynamic>>(
           hint: 'اختر الآية',
           items: ayahs,
-          itemAsString: (item) => '${item['text']} ۝ ${item['aya_no']}',
+          itemAsString: (item) => '${item['aya_no']} ۝ ${item['text']}',
           selectedItem: null,
           compareFn: (a, b) => a['id'] == b['id'],
           onChanged: (val) { if (val != null) onSelected(val); },

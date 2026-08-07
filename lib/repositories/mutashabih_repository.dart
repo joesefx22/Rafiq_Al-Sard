@@ -3,10 +3,11 @@ import '../database/database_service.dart';
 class MutashabihRepository {
   final DatabaseService _databaseService = DatabaseService.instance;
 
-  Future<int> createGroup({String? note}) async {
+  Future<int> createGroup({String? note, String? title}) async {
     final db = await _databaseService.database;
     return await db.insert('mutashabihat_groups', {
       'note': note,
+      'title': title,
       'created_at': DateTime.now().toIso8601String(),
     });
   }

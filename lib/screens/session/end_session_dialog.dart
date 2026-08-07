@@ -59,7 +59,10 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
       if (mounted) {
         setState(() {
           ayahs = list.map((a) => {
-            'aya_no': a.ayaNo, 'id': a.id, 'page': a.page, 'text': a.ayaText,
+            'aya_no': a.ayaNo,
+            'id': a.id,
+            'page': a.page,
+            'text': a.ayaText,
           }).toList();
           selectedAyah = null;
         });
@@ -173,7 +176,7 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
                 hint: 'اختر الآية الأخيرة',
                 items: ayahs,
                 selectedItem: selectedAyah,
-                itemAsString: (item) => '${item['aya_no']} - ${(item['text'] as String).length > 35 ? '${(item['text'] as String).substring(0, 35)}...' : item['text']}',
+                itemAsString: (item) => '${item['aya_no']} ۝ ${_truncateText(item['text'] as String, 30)}',
                 compareFn: (a, b) => a['id'] == b['id'],
                 onChanged: (value) {
                   setState(() { selectedAyah = value; errorMessage = null; });
@@ -209,6 +212,11 @@ class _EndSessionDialogState extends ConsumerState<EndSessionDialog> {
         ),
       ],
     );
+  }
+
+  String _truncateText(String text, int maxLength) {
+    if (text.length <= maxLength) return text;
+    return '${text.substring(0, maxLength)}...';
   }
 
   Widget _quickStat(String label, String value) {

@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 class Migrations {
   Migrations._();
 
-  static const int version = 1;
+  static const int version = 2;
 
   static Future<void> createTables(Database db) async {
     await db.execute('''
@@ -52,6 +52,7 @@ class Migrations {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS mutashabihat_groups (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT,
         note TEXT,
         created_at TEXT NOT NULL
       )
@@ -71,6 +72,11 @@ class Migrations {
         value TEXT NOT NULL
       )
     ''');
+
+    // ترقية من الإصدار 1 إلى 2 (إضافة عمود title إن لم يكن موجوداً)
+    try {
+      await db.execute('ALTER TABLE mutashabihat_groups ADD COLUMN title TEXT');
+    } catch (_) {}
 
     await _insertDefaultSettings(db);
   }

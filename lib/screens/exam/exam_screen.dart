@@ -48,13 +48,29 @@ class _ExamScreenState extends ConsumerState<ExamScreen> {
               minHeight: 4,
             ),
             const SizedBox(height: 20),
-            ...question.contextAyat.map((ayah) => PremiumCard(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: Text(ayah.ayaText, textAlign: TextAlign.right,
-                  style: AppTypography.quranAyah(color: AppDesign.textPrimary)),
-            )),
+            // عرض أول آية من السياق فقط
+            if (question.contextAyat.isNotEmpty)
+              PremiumCard(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: Text(question.contextAyat.first.ayaText, textAlign: TextAlign.right,
+                    style: AppTypography.quranAyah(color: AppDesign.textPrimary)),
+              ),
             const Divider(height: 30, color: AppDesign.gold),
             Text('أكمل الآية التالية:', style: AppTypography.arabicTitle(color: AppDesign.textPrimary)),
+            const SizedBox(height: 12),
+            // الآية المستهدفة تظهر بعد الإجابة فقط
+            if (answered)
+              PremiumCard(
+                margin: EdgeInsets.zero,
+                child: Text(question.targetAyah.ayaText, textAlign: TextAlign.right,
+                    style: AppTypography.quranAyah(color: AppDesign.gold)),
+              )
+            else
+              PremiumCard(
+                margin: EdgeInsets.zero,
+                child: Text('...', textAlign: TextAlign.center,
+                    style: AppTypography.quranAyah(color: AppDesign.textSecondary)),
+              ),
             const SizedBox(height: 20),
             if (!answered)
               Row(
@@ -64,7 +80,7 @@ class _ExamScreenState extends ConsumerState<ExamScreen> {
                     ref.read(examProvider.notifier).answerCorrect();
                     setState(() => answered = true);
                   }),
-                  _answerButton('أجاب خطأ', false, () {
+                  _answerButton('لم يجب', false, () {
                     ref.read(examProvider.notifier).answerWrong();
                     setState(() => answered = true);
                   }),

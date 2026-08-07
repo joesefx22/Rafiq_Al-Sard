@@ -4,7 +4,7 @@ import '../../core/typography.dart';
 import '../../models/session.dart';
 import '../../utils/duration_formatter.dart';
 import '../../widgets/hero_card.dart';
-import '../../widgets/subtle_button.dart';
+import '../../widgets/animated_button.dart'; // تم استبدال subtle_button
 
 class SessionSummaryScreen extends StatelessWidget {
   final Session session;
@@ -43,7 +43,7 @@ class SessionSummaryScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppDesign.space32),
-              SubtleButton(
+              AnimatedButton(
                 backgroundColor: AppDesign.gold,
                 onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
                 child: Text('العودة للرئيسية', style: AppTypography.arabicBody(color: AppDesign.bgDeep)),

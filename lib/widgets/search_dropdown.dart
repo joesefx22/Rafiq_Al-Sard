@@ -28,7 +28,26 @@ class SearchDropdown<T> extends StatelessWidget {
       compareFn: compareFn,
       popupProps: PopupProps.menu(
         showSearchBox: true,
+        // التوقيع الصحيح: 4 معاملات (BuildContext, T, bool, bool)
+        itemBuilder: (context, item, isSelected, isDisabled) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: AppDesign.glassBorder),
+              ),
+            ),
+            child: Text(
+              itemAsString(item),
+              style: AppTypography.arabicBody(
+                color: isSelected ? AppDesign.gold : AppDesign.textPrimary,
+              ),
+              textAlign: TextAlign.right,
+            ),
+          );
+        },
         searchFieldProps: TextFieldProps(
+          style: AppTypography.arabicBody(color: AppDesign.textPrimary),
           decoration: InputDecoration(
             hintText: 'بحث...',
             hintStyle: AppTypography.caption(color: AppDesign.textSecondary),
@@ -48,11 +67,17 @@ class SearchDropdown<T> extends StatelessWidget {
         if (selectedItem == null) {
           return Text(hint, style: AppTypography.arabicBody(color: AppDesign.textSecondary));
         }
-        return Text(itemAsString(selectedItem),
-            style: AppTypography.arabicBody(color: AppDesign.textPrimary));
+        return Text(
+          itemAsString(selectedItem),
+          style: AppTypography.arabicBody(color: AppDesign.textPrimary),
+        );
       },
       onChanged: onChanged,
-      items: (filter, loadProps) => items,
+      // دالة البحث المخصصة
+      items: (filter, loadProps) {
+        if (filter.isEmpty) return items;
+        return items.where((item) => itemAsString(item).contains(filter)).toList();
+      },
       decoratorProps: DropDownDecoratorProps(
         decoration: InputDecoration(
           hintText: hint,

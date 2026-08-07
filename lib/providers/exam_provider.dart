@@ -82,22 +82,17 @@ class ExamNotifier extends StateNotifier<ExamState> {
     if (mistakeAyatIds.isEmpty) return;
 
     mistakeAyatIds.shuffle(Random());
-    final limitedIds = mistakeAyatIds.take(15).toList(); // حد أقصى 15 سؤال
+    final limitedIds = mistakeAyatIds.take(15).toList();
 
     List<ExamQuestion> examQuestions = [];
     for (final id in limitedIds) {
       final ayah = await _quranRepo.getAyah(id);
       if (ayah == null) continue;
 
+      // جلب 3 آيات سابقة دائمًا (بدون النظر للصعوبة)
       List<Ayah> context = [];
-      if (difficulty == Difficulty.easy || difficulty == Difficulty.medium) {
-        // آيتان سابقتان (أو حسب الاتفاق الأصلي)
-        for (int i = 2; i >= 1; i--) {
-          final ctx = await _quranRepo.getAyah(id - i);
-          if (ctx != null) context.add(ctx);
-        }
-      } else { // hard
-        final ctx = await _quranRepo.getAyah(id - 1);
+      for (int i = 3; i >= 1; i--) {
+        final ctx = await _quranRepo.getAyah(id - i);
         if (ctx != null) context.add(ctx);
       }
 

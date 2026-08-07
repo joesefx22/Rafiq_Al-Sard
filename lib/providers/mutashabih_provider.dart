@@ -6,9 +6,15 @@ import '../repositories/quran_repository.dart';
 class MutashabihGroupData {
   final int id;
   final String? note;
+  final String? title;
   final List<int> ayahIds;
 
-  MutashabihGroupData({required this.id, this.note, required this.ayahIds});
+  MutashabihGroupData({
+    required this.id,
+    this.note,
+    this.title,
+    required this.ayahIds,
+  });
 }
 
 class MutashabihExamItem {
@@ -87,14 +93,19 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
       groups.add(MutashabihGroupData(
         id: g['id'],
         note: g['note'],
+        title: g['title'],
         ayahIds: items,
       ));
     }
     state = state.copyWith(groups: groups, isLoading: false);
   }
 
-  Future<void> addGroup({String? note, required List<int> ayahIds}) async {
-    final groupId = await _repo.createGroup(note: note);
+  Future<void> addGroup({
+    String? note,
+    String? title,
+    required List<int> ayahIds,
+  }) async {
+    final groupId = await _repo.createGroup(note: note, title: title);
     for (final id in ayahIds) {
       await _repo.addAyahToGroup(groupId: groupId, ayahId: id);
     }
