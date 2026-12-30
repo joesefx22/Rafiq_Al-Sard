@@ -23,7 +23,7 @@ class DropdownField<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: AppDesign.surface.withOpacity(0.5),
+        color: AppDesign.surface.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppDesign.glassBorder),
       ),

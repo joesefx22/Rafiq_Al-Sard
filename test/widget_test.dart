@@ -1,41 +1,76 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:rafiq_al_sard/app.dart';
-import 'package:rafiq_al_sard/screens/splash_screen.dart';
+import 'package:rafiq_al_sard/core/app_design.dart';
+import 'package:rafiq_al_sard/core/typography.dart';
 import 'package:rafiq_al_sard/screens/home/home_screen.dart';
+import 'package:rafiq_al_sard/screens/splash_screen.dart';
 
 void main() {
-  testWidgets('Splash screen appears and navigates to HomeScreen',
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  testWidgets('QuranTrackerApp configures RTL, dark theme, and SplashScreen',
       (WidgetTester tester) async {
-    // بناء التطبيق مع ProviderScope
     await tester.pumpWidget(
       const ProviderScope(child: QuranTrackerApp()),
     );
 
-    // شاشة البداية يجب أن تكون موجودة
+    // App boots on SplashScreen with global RTL directionality.
     expect(find.byType(SplashScreen), findsOneWidget);
-    // النص الرئيسي يجب أن يكون موجوداً
     expect(find.text('رفيق السرد'), findsOneWidget);
 
-    // بعد 5 ثوانٍ (مدة الأنيميشن + الانتقال)، يجب أن نصل إلى HomeScreen
-    // محاكاة تقدم الوقت: pump مع Duration زمني كافٍ
-    await tester.pumpAndSettle(const Duration(seconds: 5));
+    final splashContext = tester.element(find.byType(SplashScreen));
+    expect(Directionality.of(splashContext), TextDirection.rtl);
 
-    // الآن يجب أن نكون في HomeScreen (أو شاشة تحميل إذا كانت قاعدة البيانات بطيئة)
-    // في بيئة الاختبار، قاعدة البيانات قد تفشل، لكن يجب ألا يتعطل التطبيق.
-    // نبحث عن نص معروف في HomeScreen (بغض النظر عن حالة التحميل)
+    final theme = Theme.of(splashContext);
+    expect(theme.useMaterial3, isTrue);
+    expect(theme.scaffoldBackgroundColor, AppDesign.bgDeep);
+
+    // Advance past splash animation (1900ms) and route transition (450ms).
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+
     expect(find.byType(HomeScreen), findsOneWidget);
   });
 
-  testWidgets('Home screen shows loading or main content', (WidgetTester tester) async {
-    // بناء التطبيق مباشرة (بدون Splash للاختبار المباشر)
+  testWidgets('HomeScreen renders cleanly inside MaterialApp',
+      (WidgetTester tester) async {
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: HomeScreen())),
+      const ProviderScope(
+        child: MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: HomeScreen(),
+          ),
+        ),
+      ),
     );
+    await tester.pump(const Duration(milliseconds: 800));
 
-    // في البداية يجب أن نرى مؤشر تحميل أو المحتوى الرئيسي
-    // بما أن قاعدة البيانات قد لا تكون متاحة في الاختبار، سنكتفي بالتحقق من وجود الـ Scaffold
     expect(find.byType(Scaffold), findsOneWidget);
+    expect(find.text('رفيق السرد'), findsOneWidget);
+  });
+
+  test('toArabicDigits converts digits to Arabic-Indic numerals', () {
+    expect(toArabicDigits(0), '٠');
+    expect(toArabicDigits(1234567890), '١٢٣٤٥٦٧٨٩٠');
+    expect(AppTypography.toArabicDigits(286), '٢٨٦');
+  });
+
+  test('MushafThemeMode resolves keys safely with parchment default', () {
+    expect(MushafThemeMode.fromKey('parchment'), MushafThemeMode.parchment);
+    expect(MushafThemeMode.fromKey('night'), MushafThemeMode.night);
+    expect(MushafThemeMode.fromKey('amoled'), MushafThemeMode.amoled);
+    expect(MushafThemeMode.fromKey('unknown'), MushafThemeMode.parchment);
+    expect(MushafThemeMode.fromKey(null), MushafThemeMode.parchment);
+    expect(
+      AppDesign.mushafPalette(MushafThemeMode.amoled).background,
+      const Color(0xFF000000),
+    );
   });
 }

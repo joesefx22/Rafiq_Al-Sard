@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import '../core/app_design.dart';
 import '../core/typography.dart';
+import '../utils/quran_helpers.dart';
 
 class SearchDropdown<T> extends StatelessWidget {
   final String hint;
@@ -69,20 +70,28 @@ class SearchDropdown<T> extends StatelessWidget {
         }
         return Text(
           itemAsString(selectedItem),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: AppTypography.arabicBody(color: AppDesign.textPrimary),
         );
       },
       onChanged: onChanged,
       // دالة البحث المخصصة
       items: (filter, loadProps) {
-        if (filter.isEmpty) return items;
-        return items.where((item) => itemAsString(item).contains(filter)).toList();
+        if (filter.trim().isEmpty) return items;
+        final normalizedFilter = QuranHelpers.normalizeArabicForSearch(filter);
+        return items
+            .where(
+              (item) => QuranHelpers.normalizeArabicForSearch(itemAsString(item))
+                  .contains(normalizedFilter),
+            )
+            .toList();
       },
       decoratorProps: DropDownDecoratorProps(
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: AppTypography.arabicBody(color: AppDesign.textSecondary),
-          fillColor: AppDesign.surface.withOpacity(0.5),
+          fillColor: AppDesign.surface.withValues(alpha: 0.5),
           filled: true,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),

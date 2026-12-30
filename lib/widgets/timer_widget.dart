@@ -1,50 +1,90 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_design.dart';
 import '../core/typography.dart';
+import '../providers/session_provider.dart';
 import '../utils/duration_formatter.dart';
 
-class TimerWidget extends StatefulWidget {
+class TimerWidget extends ConsumerWidget {
   const TimerWidget({super.key});
 
   @override
-  State<TimerWidget> createState() => _TimerWidgetState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final elapsedSeconds = ref.watch(
+      sessionProvider.select((s) => s.elapsedSeconds),
+    );
+    final isPaused = ref.watch(
+      sessionProvider.select((s) => s.isPaused),
+    );
 
-class _TimerWidgetState extends State<TimerWidget> {
-  late Timer _timer;
-  Duration _duration = Duration.zero;
+    final accentColor = isPaused ? AppDesign.warning : AppDesign.gold;
+    final bgColor = isPaused
+        ? AppDesign.warning.withValues(alpha: 0.16)
+        : AppDesign.surfaceLight.withValues(alpha: 0.72);
+    final borderColor = isPaused
+        ? AppDesign.warning.withValues(alpha: 0.65)
+        : AppDesign.gold.withValues(alpha: 0.4);
 
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() => _duration += const Duration(seconds: 1));
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppDesign.surface.withOpacity(0.6),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppDesign.gold.withOpacity(0.4)),
-      ),
-      child: Text(
-        DurationFormatter.format(_duration),
-        style: AppTypography.numberMedium(color: AppDesign.gold).copyWith(
-          fontSize: 18,
-          letterSpacing: 1.2,
+    return Tooltip(
+      message: isPaused ? 'اضغط للاستئناف' : 'اضغط للإيقاف المؤقت',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => ref.read(sessionProvider.notifier).togglePause(),
+          child: AnimatedContainer(
+            duration: AppDesign.fastDuration,
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: borderColor, width: 1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                  size: 16,
+                  color: accentColor,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  DurationFormatter.format(Duration(seconds: elapsedSeconds)),
+                  style: AppTypography.numberMedium(
+                    color: accentColor,
+                    fontSize: 15,
+                  ).copyWith(
+                    letterSpacing: 0.6,
+                    height: 1.1,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (isPaused) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppDesign.warning.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'متوقف',
+                      style: AppTypography.caption(
+                        color: AppDesign.warning,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ).copyWith(height: 1.1),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

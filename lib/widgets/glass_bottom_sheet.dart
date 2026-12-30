@@ -10,15 +10,26 @@ class GlassBottomSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppDesign.surface.withOpacity(0.9),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        border: Border.all(color: AppDesign.gold.withOpacity(0.3), width: 0.5),
+        color: AppDesign.surface.withValues(alpha: 0.92),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDesign.radius20),
+        ),
+        border: Border.all(
+          color: AppDesign.gold.withValues(alpha: 0.3),
+          width: 0.8,
+        ),
         boxShadow: [
-          BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, -5)),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.54),
+            blurRadius: 30,
+            offset: const Offset(0, -5),
+          ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppDesign.radius20),
+        ),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: Padding(

@@ -1,10 +1,11 @@
 import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/ayah.dart';
+import '../models/exam_question.dart';
 import '../repositories/mistake_repository.dart';
 import '../repositories/quran_repository.dart';
-import '../models/ayah.dart';
 
-enum Difficulty { easy, medium, hard }
+export '../models/exam_question.dart';
 
 class ExamState {
   final bool isActive;
@@ -13,6 +14,7 @@ class ExamState {
   final int correctCount;
   final int wrongCount;
   final bool finished;
+  final Difficulty difficulty;
 
   const ExamState({
     required this.isActive,
@@ -21,6 +23,7 @@ class ExamState {
     required this.correctCount,
     required this.wrongCount,
     this.finished = false,
+    this.difficulty = Difficulty.medium,
   });
 
   int get totalAnswered => correctCount + wrongCount;
@@ -41,6 +44,7 @@ class ExamState {
     int? correctCount,
     int? wrongCount,
     bool? finished,
+    Difficulty? difficulty,
   }) {
     return ExamState(
       isActive: isActive ?? this.isActive,
@@ -49,66 +53,104 @@ class ExamState {
       correctCount: correctCount ?? this.correctCount,
       wrongCount: wrongCount ?? this.wrongCount,
       finished: finished ?? this.finished,
+      difficulty: difficulty ?? this.difficulty,
     );
   }
 }
 
-class ExamQuestion {
-  final Ayah targetAyah;
-  final List<Ayah> contextAyat;
-  final Difficulty difficulty;
-
-  ExamQuestion({
-    required this.targetAyah,
-    required this.contextAyat,
-    required this.difficulty,
-  });
-}
-
 class ExamNotifier extends StateNotifier<ExamState> {
-  final MistakeRepository _mistakeRepo = MistakeRepository();
-  final QuranRepository _quranRepo = QuranRepository();
+  final MistakeRepository _mistakeRepo;
+  final QuranRepository _quranRepo;
+  final Random _random;
 
-  ExamNotifier() : super(const ExamState(
-    isActive: false,
-    questions: [],
-    currentIndex: 0,
-    correctCount: 0,
-    wrongCount: 0,
-  ));
+  ExamNotifier({
+    MistakeRepository? mistakeRepository,
+    QuranRepository? quranRepository,
+    Random? random,
+    ExamState? initialState,
+  })  : _mistakeRepo = mistakeRepository ?? MistakeRepository(),
+        _quranRepo = quranRepository ?? QuranRepository(),
+        _random = random ?? Random(),
+        super(
+          initialState ??
+              const ExamState(
+                isActive: false,
+                questions: [],
+                currentIndex: 0,
+                correctCount: 0,
+                wrongCount: 0,
+              ),
+        );
 
-  Future<void> startExam(Difficulty difficulty) async {
-    final mistakeAyatIds = (await _mistakeRepo.getAllMistakes()).map((m) => m.ayahId).toList();
-    if (mistakeAyatIds.isEmpty) return;
+  Future<void> startExam(
+    Difficulty difficulty, {
+    int maxQuestions = 15,
+  }) async {
+    final mistakeAyatIds =
+        (await _mistakeRepo.getAllMistakes()).map((m) => m.ayahId).toList();
+    if (mistakeAyatIds.isEmpty) {
+      if (!mounted) return;
+      state = ExamState(
+        isActive: false,
+        questions: const [],
+        currentIndex: 0,
+        correctCount: 0,
+        wrongCount: 0,
+        difficulty: difficulty,
+      );
+      return;
+    }
 
-    mistakeAyatIds.shuffle(Random());
-    final limitedIds = mistakeAyatIds.take(15).toList();
+    mistakeAyatIds.shuffle(_random);
+    final selectedIds = maxQuestions > 0
+        ? mistakeAyatIds.take(maxQuestions).toList()
+        : mistakeAyatIds;
 
-    List<ExamQuestion> examQuestions = [];
-    for (final id in limitedIds) {
+    final examQuestions = <ExamQuestion>[];
+    for (final id in selectedIds) {
       final ayah = await _quranRepo.getAyah(id);
       if (ayah == null) continue;
 
-      // جلب 3 آيات سابقة دائمًا (بدون النظر للصعوبة)
-      List<Ayah> context = [];
-      for (int i = 3; i >= 1; i--) {
-        final ctx = await _quranRepo.getAyah(id - i);
-        if (ctx != null) context.add(ctx);
+      final List<Ayah> sameSurahContext = [];
+      if (difficulty != Difficulty.hard) {
+        for (int i = 3; i >= 1; i--) {
+          final ctx = await _quranRepo.getAyah(id - i);
+          if (ctx != null && ctx.sora == ayah.sora) {
+            sameSurahContext.add(ctx);
+          }
+        }
       }
 
-      examQuestions.add(ExamQuestion(
-        targetAyah: ayah,
-        contextAyat: context,
-        difficulty: difficulty,
-      ));
+      final List<Ayah> contextForDifficulty;
+      switch (difficulty) {
+        case Difficulty.easy:
+          contextForDifficulty = sameSurahContext;
+        case Difficulty.medium:
+          contextForDifficulty = sameSurahContext.isNotEmpty
+              ? [sameSurahContext.last]
+              : const <Ayah>[];
+        case Difficulty.hard:
+          contextForDifficulty = const <Ayah>[];
+      }
+
+      examQuestions.add(
+        ExamQuestion(
+          targetAyah: ayah,
+          contextAyat: contextForDifficulty,
+          difficulty: difficulty,
+        ),
+      );
     }
 
+    if (!mounted) return;
     state = ExamState(
-      isActive: true,
+      isActive: examQuestions.isNotEmpty,
       questions: examQuestions,
       currentIndex: 0,
       correctCount: 0,
       wrongCount: 0,
+      finished: false,
+      difficulty: difficulty,
     );
   }
 

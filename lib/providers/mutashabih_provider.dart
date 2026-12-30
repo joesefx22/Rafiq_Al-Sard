@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/ayah.dart';
 import '../repositories/mutashabih_repository.dart';
 import '../repositories/quran_repository.dart';
 
@@ -8,24 +9,39 @@ class MutashabihGroupData {
   final String? note;
   final String? title;
   final List<int> ayahIds;
+  final List<Ayah> ayat;
 
-  MutashabihGroupData({
+  const MutashabihGroupData({
     required this.id,
     this.note,
     this.title,
     required this.ayahIds,
+    this.ayat = const [],
   });
+
+  String get displayTitle {
+    final trimmed = title?.trim() ?? '';
+    return trimmed.isNotEmpty ? trimmed : 'مجموعة $id';
+  }
+
+  bool get hasNote => note != null && note!.trim().isNotEmpty;
 }
 
 class MutashabihExamItem {
   final MutashabihGroupData group;
   final List<int> selectedSoras;
   final bool submitted;
+  final List<int> correctSoras;
+  final List<bool> slotResults;
+  final List<int> missedSoras;
 
-  MutashabihExamItem({
+  const MutashabihExamItem({
     required this.group,
     this.selectedSoras = const [],
     this.submitted = false,
+    this.correctSoras = const [],
+    this.slotResults = const [],
+    this.missedSoras = const [],
   });
 }
 
@@ -79,25 +95,60 @@ class MutashabihatState {
 }
 
 class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
-  final MutashabihRepository _repo = MutashabihRepository();
-  final QuranRepository _quranRepo = QuranRepository();
+  final MutashabihRepository _repo;
+  final QuranRepository _quranRepo;
+  final Random _random;
 
-  MutashabihatNotifier() : super(const MutashabihatState(groups: [], isLoading: true));
+  MutashabihatNotifier({
+    MutashabihRepository? repository,
+    QuranRepository? quranRepository,
+    MutashabihatState? initialState,
+    Random? random,
+  })  : _repo = repository ?? MutashabihRepository(),
+        _quranRepo = quranRepository ?? QuranRepository(),
+        _random = random ?? Random(),
+        super(
+          initialState ??
+              const MutashabihatState(groups: [], isLoading: true),
+        );
 
-  Future<void> loadGroups() async {
-    state = state.copyWith(isLoading: true);
-    final groupsRaw = await _repo.getAllGroups();
-    List<MutashabihGroupData> groups = [];
-    for (final g in groupsRaw) {
-      final items = await _repo.getGroupAyat(g['id']);
-      groups.add(MutashabihGroupData(
-        id: g['id'],
-        note: g['note'],
-        title: g['title'],
-        ayahIds: items,
-      ));
+  Future<void> loadGroups({bool silent = false}) async {
+    if (!mounted) return;
+    if (!silent) {
+      state = state.copyWith(isLoading: true);
     }
-    state = state.copyWith(groups: groups, isLoading: false);
+    try {
+      final groupsRaw = await _repo.getAllGroups();
+      Map<int, List<Ayah>> ayatMap = {};
+      try {
+        ayatMap = await _repo.getAllGroupAyatMap();
+      } catch (_) {
+        ayatMap = {};
+      }
+
+      final List<MutashabihGroupData> groups = [];
+      for (final g in groupsRaw) {
+        final id = (g['id'] as num).toInt();
+        final ayat = ayatMap[id] ?? const <Ayah>[];
+        final ayahIds = ayat.isNotEmpty
+            ? ayat.map((a) => a.id).toList()
+            : await _repo.getGroupAyat(id);
+        groups.add(
+          MutashabihGroupData(
+            id: id,
+            note: g['note'] as String?,
+            title: g['title'] as String?,
+            ayahIds: ayahIds,
+            ayat: ayat,
+          ),
+        );
+      }
+      if (!mounted) return;
+      state = state.copyWith(groups: groups, isLoading: false);
+    } catch (_) {
+      if (!mounted) return;
+      state = state.copyWith(isLoading: false);
+    }
   }
 
   Future<void> addGroup({
@@ -112,9 +163,30 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
     await loadGroups();
   }
 
+  Future<void> updateGroup({
+    required int groupId,
+    String? title,
+    String? note,
+    required List<int> ayahIds,
+  }) async {
+    await _repo.updateGroup(
+      groupId: groupId,
+      title: title,
+      note: note,
+      ayahIds: ayahIds,
+    );
+    await loadGroups();
+  }
+
   Future<void> deleteGroup(int groupId) async {
     await _repo.deleteGroup(groupId);
     await loadGroups();
+  }
+
+  Future<void> clearAllGroups() async {
+    state = state.copyWith(groups: []);
+    await _repo.clearAllGroups();
+    await loadGroups(silent: true);
   }
 
   void startExam() {
@@ -122,7 +194,7 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
     final items = state.groups
         .map((g) => MutashabihExamItem(group: g, submitted: false))
         .toList();
-    items.shuffle(Random());
+    items.shuffle(_random);
     state = state.copyWith(
       examActive: true,
       examItems: items,
@@ -134,46 +206,62 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
   }
 
   Future<void> submitAnswer(List<int> selectedSoras) async {
-    if (!state.examActive || state.currentExamIndex >= state.examItems.length) return;
+    if (!state.examActive || state.currentExamIndex >= state.examItems.length) {
+      return;
+    }
 
     final current = state.examItems[state.currentExamIndex];
     if (current.submitted) return;
 
-    final updatedItem = MutashabihExamItem(
-      group: current.group,
-      selectedSoras: selectedSoras,
-      submitted: true,
-    );
-    final updatedItems = List<MutashabihExamItem>.from(state.examItems);
-    updatedItems[state.currentExamIndex] = updatedItem;
-
     final correctSorasForGroup = <int>[];
-    for (final ayahId in current.group.ayahIds) {
-      final ayah = await _quranRepo.getAyah(ayahId);
-      if (ayah != null) {
+    if (current.group.ayat.length == current.group.ayahIds.length &&
+        current.group.ayat.isNotEmpty) {
+      for (final ayah in current.group.ayat) {
         correctSorasForGroup.add(ayah.sora);
+      }
+    } else {
+      for (final ayahId in current.group.ayahIds) {
+        final ayah = await _quranRepo.getAyah(ayahId);
+        if (ayah != null) {
+          correctSorasForGroup.add(ayah.sora);
+        }
       }
     }
 
     int correctCount = 0;
-    List<int> remainingCorrect = List.from(correctSorasForGroup);
+    final remainingCorrect = List<int>.from(correctSorasForGroup);
+    final slotResults = <bool>[];
     for (final selected in selectedSoras) {
-      if (remainingCorrect.contains(selected)) {
+      if (selected > 0 && remainingCorrect.contains(selected)) {
         remainingCorrect.remove(selected);
+        slotResults.add(true);
         correctCount++;
+      } else {
+        slotResults.add(false);
       }
     }
+
+    final updatedItem = MutashabihExamItem(
+      group: current.group,
+      selectedSoras: List<int>.from(selectedSoras),
+      submitted: true,
+      correctSoras: correctSorasForGroup,
+      slotResults: slotResults,
+      missedSoras: remainingCorrect,
+    );
+
+    final updatedItems = List<MutashabihExamItem>.from(state.examItems);
+    updatedItems[state.currentExamIndex] = updatedItem;
 
     final newTotalCorrect = state.totalCorrectAnswers + correctCount;
     final newTotalSlots = state.totalSlots + correctSorasForGroup.length;
 
+    if (!mounted) return;
     state = state.copyWith(
       examItems: updatedItems,
       totalCorrectAnswers: newTotalCorrect,
       totalSlots: newTotalSlots,
     );
-
-    nextExamQuestion();
   }
 
   void nextExamQuestion() {
@@ -200,6 +288,7 @@ class MutashabihatNotifier extends StateNotifier<MutashabihatState> {
   }
 }
 
-final mutashabihatProvider = StateNotifierProvider<MutashabihatNotifier, MutashabihatState>((ref) {
+final mutashabihatProvider =
+    StateNotifierProvider<MutashabihatNotifier, MutashabihatState>((ref) {
   return MutashabihatNotifier();
 });

@@ -1,82 +1,200 @@
-// mistake_tile.dart
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/app_design.dart';
 import '../core/typography.dart';
 import '../models/mistake.dart';
-import '../repositories/quran_repository.dart';
+import '../utils/quran_helpers.dart';
 import 'premium_card.dart';
 
-class MistakeTile extends ConsumerWidget {
-  final Mistake mistake;
+class MistakeTile extends StatelessWidget {
+  final MistakeWithAyah mistake;
   final VoidCallback onTap;
-  const MistakeTile({super.key, required this.mistake, required this.onTap});
+
+  const MistakeTile({
+    super.key,
+    required this.mistake,
+    required this.onTap,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final quranRepo = QuranRepository();
-    return FutureBuilder<Map<String, String>>(
-      future: _fetchDetails(quranRepo),
-      builder: (context, snapshot) {
-        final soraName = snapshot.data?['sora_name'] ?? '';
-        final ayaText = snapshot.data?['aya_text'] ?? '';
-        final ayaNo = snapshot.data?['aya_no'] ?? '';
-        final bgColor = mistake.totalErrors == 1 ? AppDesign.dangerBg : (mistake.totalErrors >= 2 ? AppDesign.repeatedDangerBg : Colors.transparent);
-        final borderColor = mistake.totalErrors == 1 ? AppDesign.danger : AppDesign.repeatedDanger;
+  Widget build(BuildContext context) {
+    final isRepeated = mistake.totalErrors >= 2;
+    final accentColor = isRepeated ? AppDesign.repeatedDanger : AppDesign.danger;
+    final badgeBg = isRepeated ? AppDesign.repeatedDangerBg : AppDesign.dangerBg;
+    final cleanedAyah = QuranHelpers.cleanAyahText(mistake.ayaText);
+    final surahLabel = mistake.soraName.isNotEmpty
+        ? '${mistake.soraName} • آية ${mistake.ayaNo}'
+        : 'آية ${mistake.ayaNo}';
 
-        return GestureDetector(
-          onTap: onTap,
-          child: PremiumCard(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            padding: const EdgeInsets.all(12),
-            borderRadius: BorderRadius.circular(14),
-            borderColor: mistake.totalErrors > 0 ? borderColor.withOpacity(0.4) : null,
-            child: Stack(
-              children: [
-                if (bgColor != Colors.transparent)
-                  Positioned.fill(
-                    child: Container(
-                      decoration: BoxDecoration(color: bgColor, borderRadius: BorderRadius.circular(14)),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppDesign.radius16),
+        child: PremiumCard(
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.all(14),
+          borderRadius: BorderRadius.circular(AppDesign.radius16),
+          borderColor: accentColor.withValues(alpha: 0.42),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppDesign.goldSoft,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppDesign.gold.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Text(
+                            surahLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.caption(
+                              color: AppDesign.gold,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppDesign.surfaceElevated,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppDesign.glassBorder),
+                          ),
+                          child: Text(
+                            'ص ${mistake.page}',
+                            style: AppTypography.caption(
+                              color: AppDesign.textSecondary,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          if (soraName.isNotEmpty)
-                            Text('$soraName • $ayaNo', style: AppTypography.caption(color: AppDesign.textSecondary)),
-                          const SizedBox(height: 6),
-                          Text(ayaText, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis,
-                              style: AppTypography.quranAyah(color: AppDesign.textPrimary).copyWith(fontSize: 20, height: 1.6)),
-                        ],
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: accentColor.withValues(alpha: 0.65),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: mistake.totalErrors == 1 ? AppDesign.dangerBg : AppDesign.repeatedDangerBg,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: mistake.totalErrors == 1 ? AppDesign.danger : AppDesign.repeatedDanger),
-                      ),
-                      child: Text('${mistake.totalErrors}',
-                          style: AppTypography.caption(color: mistake.totalErrors == 1 ? AppDesign.danger : AppDesign.repeatedDanger)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isRepeated
+                              ? Icons.priority_high_rounded
+                              : Icons.error_outline_rounded,
+                          size: 13,
+                          color: accentColor,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${mistake.totalErrors}',
+                          style: AppTypography.numberMedium(
+                            color: accentColor,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
+                ],
+              ),
+              if (cleanedAyah.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  cleanedAyah,
+                  textAlign: TextAlign.right,
+                  textDirection: TextDirection.rtl,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.quranAyah(
+                    color: AppDesign.textPrimary,
+                    fontSize: 19,
+                    height: 1.75,
+                  ),
                 ),
               ],
-            ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        if (mistake.recitationCount > 0)
+                          _breakdownChip(
+                            label: 'تسميع: ${mistake.recitationCount}',
+                            color: AppDesign.gold,
+                          ),
+                        if (mistake.examCount > 0)
+                          _breakdownChip(
+                            label: 'اختبار: ${mistake.examCount}',
+                            color: AppDesign.danger,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_left_rounded,
+                    color: AppDesign.textSecondary,
+                    size: 20,
+                  ),
+                ],
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
-  Future<Map<String, String>> _fetchDetails(QuranRepository repo) async {
-    final ayah = await repo.getAyah(mistake.ayahId);
-    if (ayah != null) return {'sora_name': ayah.soraName, 'aya_text': ayah.ayaText, 'aya_no': ayah.ayaNo.toString()};
-    return {};
+  Widget _breakdownChip({required String label, required Color color}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        label,
+        style: AppTypography.caption(
+          color: color,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }

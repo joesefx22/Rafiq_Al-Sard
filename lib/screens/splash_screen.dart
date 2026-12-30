@@ -1,38 +1,42 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_design.dart';
 import '../core/typography.dart';
+import '../providers/mistakes_provider.dart';
+import '../providers/mutashabih_provider.dart';
+import '../providers/notes_provider.dart';
+import '../repositories/quran_repository.dart';
 import '../repositories/settings_repository.dart';
-import 'home/home_screen.dart'; // إعادة التوجيه إلى الرئيسية
+import 'home/home_screen.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
+class _SplashScreenState extends ConsumerState<SplashScreen>
     with TickerProviderStateMixin {
   late AnimationController _mainController;
   late AnimationController _starController;
-  late AnimationController _verseController;
-  late AnimationController _exitController; // متحكم الخروج التدريجي
+  late AnimationController _exitController;
   late Animation<double> _lightReveal;
   late Animation<double> _textFade;
-  late Animation<double> _exitFade;
+  late Animation<double> _contentScale;
 
   final SettingsRepository _settingsRepo = SettingsRepository();
-  int _lastPage = 1;
+  final QuranRepository _quranRepo = QuranRepository();
 
   @override
   void initState() {
     super.initState();
-    _loadLastPage();
+    Future.microtask(_preloadUserState);
 
     _mainController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2800),
+      duration: const Duration(milliseconds: 1900),
     );
 
     _starController = AnimationController(
@@ -40,38 +44,34 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
 
-    _verseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    );
-
-    // متحكم الخروج: يبدأ قبل النهاية بـ 400ms
     _exitController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 500),
+      duration: const Duration(milliseconds: 350),
     );
 
     _lightReveal = CurvedAnimation(
       parent: _mainController,
-      curve: const Interval(0.1, 0.6, curve: Curves.easeInOut),
+      curve: const Interval(0.05, 0.55, curve: Curves.easeOutCubic),
     );
 
     _textFade = CurvedAnimation(
       parent: _mainController,
-      curve: const Interval(0.5, 0.9, curve: Curves.easeIn),
+      curve: const Interval(0.25, 0.75, curve: Curves.easeOut),
     );
 
-    _exitFade = CurvedAnimation(
-      parent: _exitController,
-      curve: Curves.easeIn,
+    _contentScale = Tween<double>(begin: 0.94, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _mainController,
+        curve: const Interval(0.22, 0.75, curve: Curves.easeOutCubic),
+      ),
     );
 
     _mainController.forward();
-    _verseController.forward();
 
-    // بدء الخروج قبل النهاية بـ 400ms
     _mainController.addListener(() {
-      if (_mainController.value >= 0.85 && !_exitController.isAnimating && !_exitController.isCompleted) {
+      if (_mainController.value >= 0.80 &&
+          !_exitController.isAnimating &&
+          !_exitController.isCompleted) {
         _exitController.forward();
       }
     });
@@ -83,16 +83,40 @@ class _SplashScreenState extends State<SplashScreen>
     });
   }
 
-  Future<void> _loadLastPage() async {
+  Future<void> _preloadUserState() async {
+    if (!mounted) return;
+
+    // Preload Riverpod user state & warm QuranRepository caches during splash.
+    final tasks = <Future<void>>[
+      ref.read(mistakesProvider.notifier).loadMistakes(),
+      ref.read(notesProvider.notifier).loadNotes(),
+      ref.read(mutashabihatProvider.notifier).loadGroups(),
+      _warmQuranCache(),
+    ];
+
     try {
-      final page = await _settingsRepo.getLastPage();
-      if (page > 0 && page <= 604) {
-        if (mounted) setState(() => _lastPage = page);
-      }
-    } catch (_) {}
+      await Future.wait(tasks);
+    } catch (_) {
+      // Non-fatal: individual screens handle fallback loading safely.
+    }
+  }
+
+  Future<void> _warmQuranCache() async {
+    try {
+      final lastPage = await _settingsRepo.getLastPage();
+      final safePage = (lastPage >= 1 && lastPage <= 604) ? lastPage : 1;
+      await Future.wait([
+        _quranRepo.getPage(safePage),
+        _quranRepo.getAllSurahs(),
+        _quranRepo.getSurahStartPages(),
+      ]);
+    } catch (_) {
+      // Non-fatal if database is not available yet (e.g. unit/widget tests).
+    }
   }
 
   void _navigateToHome() {
+    if (!mounted) return;
     Navigator.pushReplacement(
       context,
       PageRouteBuilder(
@@ -101,14 +125,14 @@ class _SplashScreenState extends State<SplashScreen>
           return FadeTransition(
             opacity: animation,
             child: ScaleTransition(
-              scale: Tween<double>(begin: 1.05, end: 1.0).animate(
+              scale: Tween<double>(begin: 1.03, end: 1.0).animate(
                 CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
               ),
               child: child,
             ),
           );
         },
-        transitionDuration: const Duration(milliseconds: 600),
+        transitionDuration: const Duration(milliseconds: 450),
       ),
     );
   }
@@ -117,7 +141,6 @@ class _SplashScreenState extends State<SplashScreen>
   void dispose() {
     _mainController.dispose();
     _starController.dispose();
-    _verseController.dispose();
     _exitController.dispose();
     super.dispose();
   }
@@ -125,29 +148,31 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppDesign.bgDeep,
       body: Stack(
         children: [
-          // الخلفية الحية
-          _buildAnimatedBackground(),
-          // تأثير الخروج التدريجي (اختفاء النجوم + زيادة التوهج)
+          Positioned.fill(
+            child: _buildAnimatedBackground(),
+          ),
           IgnorePointer(
             child: AnimatedBuilder(
               animation: _exitController,
               builder: (context, _) {
                 final exitProgress = _exitController.value;
                 return Container(
-                  color: Colors.black.withOpacity(exitProgress * 0.7),
+                  color: AppDesign.bgDeep.withValues(alpha: exitProgress * 0.7),
                   child: Center(
                     child: Container(
                       width: 150 * exitProgress,
                       height: 150 * exitProgress,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppDesign.gold.withOpacity(0.15 * exitProgress),
+                        color:
+                            AppDesign.gold.withValues(alpha: 0.15 * exitProgress),
                         boxShadow: [
                           BoxShadow(
-                            color: AppDesign.gold.withOpacity(0.4 * exitProgress),
+                            color: AppDesign.gold
+                                .withValues(alpha: 0.4 * exitProgress),
                             blurRadius: 30 * exitProgress,
                             spreadRadius: 10 * exitProgress,
                           ),
@@ -159,17 +184,18 @@ class _SplashScreenState extends State<SplashScreen>
               },
             ),
           ),
-          // المحتوى الرئيسي
-          Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Spacer(flex: 2),
-                _buildLightReveal(),
-                const Spacer(flex: 1),
-                _buildVerseReveal(),
-                const Spacer(flex: 2),
-              ],
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDesign.space24,
+                  vertical: AppDesign.space24,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 380),
+                  child: _buildLightReveal(),
+                ),
+              ),
             ),
           ),
         ],
@@ -186,7 +212,6 @@ class _SplashScreenState extends State<SplashScreen>
             starPulse: _starController.value,
             lightProgress: _lightReveal.value,
           ),
-          size: MediaQuery.of(context).size,
         );
       },
     );
@@ -196,73 +221,87 @@ class _SplashScreenState extends State<SplashScreen>
     return AnimatedBuilder(
       animation: _mainController,
       builder: (context, _) {
-        final revealWidth = _lightReveal.value * 250.0;
-        return SizedBox(
-          width: 250,
-          height: 140,
+        final revealWidth = _lightReveal.value * 260.0;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 160),
           child: Stack(
             alignment: Alignment.center,
             children: [
-              if (_lightReveal.value > 0.1)
-                Positioned(
-                  bottom: 0,
-                  child: Container(
-                    width: revealWidth,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          AppDesign.gold.withOpacity(0.3 * _lightReveal.value),
-                          AppDesign.gold.withOpacity(0.6 * _lightReveal.value),
-                        ],
+              if (_lightReveal.value > 0.05)
+                Positioned.fill(
+                  child: Center(
+                    child: Container(
+                      width: revealWidth,
+                      height: 120 * _lightReveal.value,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(120),
+                        gradient: RadialGradient(
+                          colors: [
+                            AppDesign.gold
+                                .withValues(alpha: 0.22 * _lightReveal.value),
+                            AppDesign.gold
+                                .withValues(alpha: 0.06 * _lightReveal.value),
+                            Colors.transparent,
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               Opacity(
                 opacity: _textFade.value,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // الزخرفة الإسلامية (نجمة)
-                    CustomPaint(
-                      size: const Size(40, 40),
-                      painter: _IslamicStarPainter(progress: _textFade.value),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'رفيق السرد',
-                      style: AppTypography.arabicTitle(color: AppDesign.gold).copyWith(
-                        fontSize: 36,
-                        fontWeight: FontWeight.bold,
-                        shadows: [
-                          Shadow(color: AppDesign.gold.withOpacity(0.7), blurRadius: 20),
-                        ],
+                child: Transform.scale(
+                  scale: _contentScale.value,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CustomPaint(
+                        size: const Size(44, 44),
+                        painter: _IslamicStarPainter(progress: _textFade.value),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    // الآية الكريمة
-                    Text(
-                      '﴿ وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا ﴾',
-                      style: TextStyle(
-                        fontFamily: 'UthmanicHafs',
-                        fontSize: 18,
-                        color: AppDesign.gold,
-                        height: 1.8,
-                        shadows: [
-                          Shadow(color: AppDesign.gold.withOpacity(0.5), blurRadius: 6),
-                        ],
+                      const SizedBox(height: 14),
+                      Text(
+                        'رفيق السرد',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.arabicTitle(color: AppDesign.gold)
+                            .copyWith(
+                          fontSize: 36,
+                          fontWeight: FontWeight.bold,
+                          shadows: [
+                            Shadow(
+                              color: AppDesign.gold.withValues(alpha: 0.65),
+                              blurRadius: 18,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'اقرأ ورتل كما كنت ترتل في الدنيا',
-                      style: AppTypography.caption(color: AppDesign.textSecondary),
-                    ),
-                  ],
+                      const SizedBox(height: 10),
+                      Text(
+                        '﴿ وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا ﴾',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.quranAyah(
+                          color: AppDesign.gold,
+                          fontSize: 20,
+                          height: 1.8,
+                        ).copyWith(
+                          shadows: [
+                            Shadow(
+                              color: AppDesign.gold.withValues(alpha: 0.45),
+                              blurRadius: 6,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'اقرأ ورتل كما كنت ترتل في الدنيا',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.caption(
+                          color: AppDesign.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -271,16 +310,8 @@ class _SplashScreenState extends State<SplashScreen>
       },
     );
   }
-
-  Widget _buildVerseReveal() {
-    // استخدمنا الآية في الأعلى، لذلك هذه الوظيفة يمكن أن تكون فارغة أو تحتفظ بشيء إضافي
-    return const SizedBox.shrink();
-  }
 }
 
-// --------------------------------------------
-// رسام الخلفية (نجوم متحركة، هلال محسن، ضباب)
-// --------------------------------------------
 class _SpiritualSkyPainter extends CustomPainter {
   final double starPulse;
   final double lightProgress;
@@ -291,42 +322,54 @@ class _SpiritualSkyPainter extends CustomPainter {
     final random = math.Random(42);
     final center = Offset(size.width / 2, size.height / 2);
 
-    // النجوم المتلألئة
     for (int i = 0; i < 70; i++) {
       final x = random.nextDouble() * size.width;
       final y = random.nextDouble() * size.height;
       final baseRadius = 0.5 + random.nextDouble() * 1.2;
-      final radius = baseRadius * (0.7 + 0.5 * math.sin(starPulse * math.pi * 2 + i));
-      final opacity = (0.5 + 0.5 * math.cos(starPulse * math.pi * 3 + i)).clamp(0.3, 1.0);
+      final radius =
+          baseRadius * (0.7 + 0.5 * math.sin(starPulse * math.pi * 2 + i));
+      final opacity =
+          (0.5 + 0.5 * math.cos(starPulse * math.pi * 3 + i)).clamp(0.3, 1.0);
       canvas.drawCircle(
         Offset(x, y),
         radius,
-        Paint()..color = Colors.white.withOpacity(opacity * 0.8),
+        Paint()..color = Colors.white.withValues(alpha: opacity * 0.8),
       );
     }
 
-    // هلال باستخدام PathOperation.difference
-    final outerPath = Path()..addOval(Rect.fromCircle(center: Offset(size.width * 0.85, size.height * 0.15), radius: 45));
-    final innerPath = Path()..addOval(Rect.fromCircle(center: Offset(size.width * 0.85 - 15, size.height * 0.15 + 5), radius: 35));
-    final crescentPath = Path.combine(PathOperation.difference, outerPath, innerPath);
+    final outerPath = Path()
+      ..addOval(Rect.fromCircle(
+        center: Offset(size.width * 0.85, size.height * 0.15),
+        radius: 45,
+      ));
+    final innerPath = Path()
+      ..addOval(Rect.fromCircle(
+        center: Offset(size.width * 0.85 - 15, size.height * 0.15 + 5),
+        radius: 35,
+      ));
+    final crescentPath =
+        Path.combine(PathOperation.difference, outerPath, innerPath);
     canvas.drawPath(
       crescentPath,
-      Paint()..color = AppDesign.gold.withOpacity(0.12 + lightProgress * 0.1)..style = PaintingStyle.fill,
+      Paint()
+        ..color = AppDesign.gold.withValues(alpha: 0.12 + lightProgress * 0.1)
+        ..style = PaintingStyle.fill,
     );
     canvas.drawCircle(
       Offset(size.width * 0.85, size.height * 0.15),
       55,
-      Paint()..color = AppDesign.gold.withOpacity(0.05 * lightProgress)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 15),
+      Paint()
+        ..color = AppDesign.gold.withValues(alpha: 0.05 * lightProgress)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 15),
     );
 
-    // شعاع النور من المركز
     if (lightProgress > 0) {
       final lightPaint = Paint()
         ..shader = RadialGradient(
           center: Alignment.center,
           radius: 0.6 * lightProgress,
           colors: [
-            AppDesign.gold.withOpacity(0.15 * lightProgress),
+            AppDesign.gold.withValues(alpha: 0.15 * lightProgress),
             Colors.transparent,
           ],
         ).createShader(Rect.fromCircle(center: center, radius: size.width * 0.5));
@@ -335,7 +378,10 @@ class _SpiritualSkyPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) =>
+      oldDelegate is! _SpiritualSkyPainter ||
+      oldDelegate.starPulse != starPulse ||
+      oldDelegate.lightProgress != lightProgress;
 }
 
 class _IslamicStarPainter extends CustomPainter {
@@ -364,7 +410,7 @@ class _IslamicStarPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = AppDesign.gold.withOpacity(0.8)
+        ..color = AppDesign.gold.withValues(alpha: 0.8)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0
         ..strokeCap = StrokeCap.round,
@@ -372,11 +418,12 @@ class _IslamicStarPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = AppDesign.gold.withOpacity(0.2)
+        ..color = AppDesign.gold.withValues(alpha: 0.2)
         ..style = PaintingStyle.fill,
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) =>
+      oldDelegate is! _IslamicStarPainter || oldDelegate.progress != progress;
 }

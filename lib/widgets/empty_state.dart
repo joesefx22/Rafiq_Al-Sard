@@ -14,7 +14,11 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 80, color: AppDesign.textSecondary.withOpacity(0.6)),
+          Icon(
+            icon,
+            size: 80,
+            color: AppDesign.textSecondary.withValues(alpha: 0.6),
+          ),
           const SizedBox(height: 20),
           Text(message, style: AppTypography.arabicBody(color: AppDesign.textSecondary)),
         ],
