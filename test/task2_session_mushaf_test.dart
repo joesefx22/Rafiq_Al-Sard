@@ -5,15 +5,196 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:rafiq_al_sard/core/app_design.dart';
 import 'package:rafiq_al_sard/models/ayah.dart';
+import 'package:rafiq_al_sard/models/mistake.dart';
+import 'package:rafiq_al_sard/models/note.dart';
 import 'package:rafiq_al_sard/models/session.dart';
+import 'package:rafiq_al_sard/providers/mistakes_provider.dart';
+import 'package:rafiq_al_sard/providers/notes_provider.dart';
 import 'package:rafiq_al_sard/providers/session_provider.dart';
+import 'package:rafiq_al_sard/repositories/mistake_repository.dart';
+import 'package:rafiq_al_sard/repositories/note_repository.dart';
+import 'package:rafiq_al_sard/repositories/quran_repository.dart';
+import 'package:rafiq_al_sard/repositories/settings_repository.dart';
+import 'package:rafiq_al_sard/screens/session/session_screen.dart';
 import 'package:rafiq_al_sard/screens/session/session_summary_screen.dart';
 import 'package:rafiq_al_sard/utils/quran_helpers.dart';
 import 'package:rafiq_al_sard/widgets/ayah_bottom_sheet.dart';
 import 'package:rafiq_al_sard/widgets/ayah_card.dart';
+import 'package:rafiq_al_sard/widgets/full_page_mushaf.dart';
 import 'package:rafiq_al_sard/widgets/mushaf_page.dart';
+import 'package:rafiq_al_sard/widgets/reader_settings_sheet.dart';
 import 'package:rafiq_al_sard/widgets/surah_header_banner.dart';
 import 'package:rafiq_al_sard/widgets/timer_widget.dart';
+
+class _FakeQuranRepository implements QuranRepository {
+  final Map<int, List<Ayah>> pages;
+
+  _FakeQuranRepository(this.pages);
+
+  @override
+  void clearCache() {}
+
+  @override
+  Future<List<Map<String, dynamic>>> getAllSurahs() async => [];
+
+  @override
+  Future<Ayah?> getAyah(int id) async {
+    for (final list in pages.values) {
+      for (final a in list) {
+        if (a.id == id) return a;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<List<int>> getAyatOfSora(int sora) async => [];
+
+  @override
+  Future<List<Ayah>> getAyatOfSoraFull(int sora) async => [];
+
+  @override
+  Ayah? getCachedAyah(int id) {
+    for (final list in pages.values) {
+      for (final a in list) {
+        if (a.id == id) return a;
+      }
+    }
+    return null;
+  }
+
+  @override
+  List<Ayah>? getCachedPage(int page) => pages[page];
+
+  @override
+  Future<int?> getJozzStartPage(int jozz) async => 1;
+
+  @override
+  Future<List<Ayah>> getPage(int page) async => pages[page] ?? const [];
+
+  @override
+  Future<int?> getPageOfAyah(int sora, int ayahNo) async => 1;
+
+  @override
+  Future<List<Map<String, dynamic>>> getSurahStartPages() async => [];
+}
+
+class _FakeSettingsRepository implements SettingsRepository {
+  String viewMode;
+  MushafThemeMode themeMode = MushafThemeMode.parchment;
+  double fontSize = 24.0;
+
+  _FakeSettingsRepository({
+    this.viewMode = SettingsRepository.viewModeMushaf,
+  });
+
+  @override
+  Future<String> getString(String key, String defaultValue) async =>
+      defaultValue;
+
+  @override
+  Future<void> setString(String key, String value) async {}
+
+  @override
+  Future<int> getLastPage() async => 1;
+
+  @override
+  Future<void> saveLastPage(int page) async {}
+
+  @override
+  Future<int> getLastAyahId() async => 1;
+
+  @override
+  Future<void> saveLastAyahId(int ayahId) async {}
+
+  @override
+  Future<int> getKhatmaNumber() async => 1;
+
+  @override
+  Future<void> incrementKhatma() async {}
+
+  @override
+  Future<String> getMushafTheme() async => themeMode.storageKey;
+
+  @override
+  Future<void> setMushafTheme(String theme) async {
+    themeMode = MushafThemeMode.fromKey(theme);
+  }
+
+  @override
+  Future<MushafThemeMode> getMushafThemeMode() async => themeMode;
+
+  @override
+  Future<void> setMushafThemeMode(MushafThemeMode mode) async {
+    themeMode = mode;
+  }
+
+  @override
+  Future<double> getMushafFontSize() async => fontSize;
+
+  @override
+  Future<void> setMushafFontSize(double size) async {
+    fontSize = size;
+  }
+
+  @override
+  Future<String> getSessionViewMode() async =>
+      SettingsRepository.normalizeSessionViewMode(viewMode);
+
+  @override
+  Future<void> setSessionViewMode(String mode) async {
+    viewMode = SettingsRepository.normalizeSessionViewMode(mode);
+  }
+}
+
+class _NoopMistakeRepository implements MistakeRepository {
+  @override
+  Future<void> addExamMistake(int ayahId) async {}
+
+  @override
+  Future<void> addRecitationMistake(int ayahId) async {}
+
+  @override
+  Future<void> clearAllMistakes() async {}
+
+  @override
+  Future<void> decrementRecitationMistake(int ayahId) async {}
+
+  @override
+  Future<void> deleteMistake(int ayahId) async {}
+
+  @override
+  Future<List<Mistake>> getAllMistakes() async => [];
+
+  @override
+  Future<Mistake?> getMistake(int ayahId) async => null;
+
+  @override
+  Future<List<MistakeWithAyah>> getMistakesWithAyah() async => [];
+
+  @override
+  Future<int> getTotalMistakesCount() async => 0;
+
+  @override
+  Future<bool> hasMistake(int ayahId) async => false;
+}
+
+class _NoopNoteRepository implements NoteRepository {
+  @override
+  Future<void> deleteNote(int ayahId) async {}
+
+  @override
+  Future<List<Note>> getAllNotes() async => [];
+
+  @override
+  Future<Note?> getNote(int ayahId) async => null;
+
+  @override
+  Future<List<NoteWithAyah>> getNotesWithAyah() async => [];
+
+  @override
+  Future<void> saveNote({required int ayahId, required String content}) async {}
+}
 
 void main() {
   setUpAll(() {
@@ -274,6 +455,490 @@ void main() {
           tester.widget<SurahHeaderBanner>(find.byType(SurahHeaderBanner));
       expect(banner9.showBasmalah, isFalse);
     });
+
+    testWidgets('scroll area sits strictly above page-number footer badge',
+        (tester) async {
+      final manyAyat = List<Ayah>.generate(
+        20,
+        (i) => Ayah(
+          id: 100 + i,
+          jozz: 1,
+          sora: 2,
+          soraName: 'البَقَرَة',
+          page: 7,
+          lineStart: i + 1,
+          lineEnd: i + 1,
+          ayaNo: i + 1,
+          ayaText:
+              'إِنَّ ٱللَّهَ لَا يَسۡتَحۡيِۦٓ أَن يَضۡرِبَ مَثَلٗا مَّا بَعُوضَةٗ فَمَا فَوۡقَهَا\u00A0${i + 1}',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 640,
+              child: MushafPage(
+                pageNumber: 7,
+                pageAyat: manyAyat,
+                mistakeCounts: const {},
+                hasNoteMap: const {},
+                fontSize: 26,
+                onAyahTap: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final scrollRect =
+          tester.getRect(find.byKey(const ValueKey('mushaf_page_scroll')));
+      final footerRect =
+          tester.getRect(find.byKey(const ValueKey('mushaf_page_footer')));
+      expect(scrollRect.bottom, lessThanOrEqualTo(footerRect.top));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('FullPageMushaf', () {
+    testWidgets('renders short page centered with zero scrolling and ayah tap',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const p2Ayat = [
+        Ayah(
+          id: 8,
+          jozz: 1,
+          sora: 2,
+          soraName: 'البَقَرَة',
+          page: 2,
+          lineStart: 1,
+          lineEnd: 1,
+          ayaNo: 1,
+          ayaText: 'الٓمٓ\u00A0١',
+        ),
+        Ayah(
+          id: 9,
+          jozz: 1,
+          sora: 2,
+          soraName: 'البَقَرَة',
+          page: 2,
+          lineStart: 2,
+          lineEnd: 2,
+          ayaNo: 2,
+          ayaText:
+              'ذَٰلِكَ ٱلۡكِتَٰبُ لَا رَيۡبَۛ فِيهِۛ هُدٗى لِّلۡمُتَّقِينَ\u00A0٢',
+        ),
+      ];
+
+      Ayah? tapped;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FullPageMushaf(
+              pageNumber: 2,
+              pageAyat: p2Ayat,
+              mistakeCounts: const {},
+              hasNoteMap: const {},
+              onAyahTap: (a) => tapped = a,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Scrollable), findsNothing);
+      expect(find.byType(SurahHeaderBanner), findsOneWidget);
+      expect(find.text('٢'), findsOneWidget);
+
+      final richText = tester.widget<Text>(
+        find.byWidgetPredicate((w) => w is Text && w.textSpan != null).first,
+      );
+      final rootSpan = richText.textSpan! as TextSpan;
+      final firstLeaf = rootSpan.children!.first as TextSpan;
+      (firstLeaf.recognizer as TapGestureRecognizer).onTap?.call();
+      expect(tapped?.id, 8);
+    });
+
+    for (final mode in MushafThemeMode.values) {
+      testWidgets(
+          'fits standard 15-line page with zero overflow & readable mistakes on ${mode.name}',
+          (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final normalAyat = List<Ayah>.generate(
+          14,
+          (i) => Ayah(
+            id: 200 + i,
+            jozz: 1,
+            sora: 2,
+            soraName: 'البَقَرَة',
+            page: 10,
+            lineStart: i + 1,
+            lineEnd: i + 1,
+            ayaNo: 60 + i,
+            ayaText:
+                'وَإِذِ ٱسۡتَسۡقَىٰ مُوسَىٰ لِقَوۡمِهِۦ فَقُلۡنَا ٱضۡرِب بِّعَصَاكَ ٱلۡحَجَرَ\u00A0${60 + i}',
+          ),
+        );
+
+        final tappedIds = <int>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: FullPageMushaf(
+                pageNumber: 10,
+                pageAyat: normalAyat,
+                mistakeCounts: const {200: 1, 202: 2},
+                hasNoteMap: const {201: true},
+                themeMode: mode,
+                onAyahTap: (a) => tappedIds.add(a.id),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(Scrollable), findsNothing);
+        expect(
+          find.byKey(const ValueKey('full_page_mushaf_footer')),
+          findsOneWidget,
+        );
+
+        final richText = tester.widget<Text>(
+          find.byWidgetPredicate((w) => w is Text && w.textSpan != null).first,
+        );
+        final children = (richText.textSpan! as TextSpan).children!;
+        final firstLeaf = children.first as TextSpan;
+        if (mode == MushafThemeMode.parchment) {
+          expect(firstLeaf.style?.color, isNot(Colors.white));
+          expect(
+            firstLeaf.style?.color,
+            AppDesign.mushafParchment.singleMistakeText,
+          );
+        }
+
+        // Trigger first and last ayah recognizers
+        (firstLeaf.recognizer as TapGestureRecognizer).onTap?.call();
+        final lastTextSpan =
+            children.lastWhere((s) => s is TextSpan) as TextSpan;
+        (lastTextSpan.recognizer as TapGestureRecognizer).onTap?.call();
+        expect(tappedIds, [200, 213]);
+      });
+    }
+
+    testWidgets(
+        'fits dense long-text page (p.282 density) without overflow or scrolling',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const denseLongText =
+          'يَـٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُوٓاْ إِذَا تَدَايَنتُم بِدَيۡنٍ إِلَىٰٓ أَجَلٖ مُّسَمّٗى فَٱكۡتُبُوهُۚ '
+          'وَلۡيَكۡتُب بَّيۡنَكُمۡ كَاتِبُۢ بِٱلۡعَدۡلِۚ وَلَا يَأۡبَ كَاتِبٌ أَن يَكۡتُبَ كَمَا عَلَّمَهُ ٱللَّهُۚ '
+          'فَلۡيَكۡتُبۡ وَلۡيُمۡلِلِ ٱلَّذِي عَلَيۡهِ ٱلۡحَقُّ وَلۡيَتَّقِ ٱللَّهَ رَبَّهُۥ وَلَا يَبۡخَسۡ مِنۡهُ شَيۡـٔٗاۚ '
+          'فَإِن كَانَ ٱلَّذِي عَلَيۡهِ ٱلۡحَقُّ سَفِيهًا أَوۡ ضَعِيفًا أَوۡ لَا يَسۡتَطِيعُ أَن يُمِلَّ هُوَ فَلۡيُمۡلِلۡ وَلِيُّهُۥ بِٱلۡعَدۡلِۚ '
+          'وَٱسۡتَشۡهِدُواْ شَهِيدَيۡنِ مِن رِّجَالِكُمۡۖ فَإِن لَّمۡ يَكُونَا رَجُلَيۡنِ فَرَجُلٞ وَٱمۡرَأَتَانِ مِمَّن تَرۡضَوۡنَ مِنَ ٱلشُّهَدَآءِ '
+          'أَن تَضِلَّ إِحۡدَىٰهُمَا فَتُذَكِّرَ إِحۡدَىٰهُمَا ٱلۡأُخۡرَىٰۚ وَلَا يَأۡبَ ٱلشُّهَدَآءُ إِذَا مَا دُعُواْۚ '
+          'وَلَا تَسۡـَٔمُوٓاْ أَن تَكۡتُبُوهُ صَغِيرًا أَوۡ كَبِيرًا إِلَىٰٓ أَجَلِهِۦۚ ذَٰلِكُمۡ أَقۡسَطُ عِندَ ٱللَّهِ وَأَقۡوَمُ لِلشَّهَٰدَةِ وَأَدۡنَىٰٓ أَلَّا تَرۡتَابُوٓاْ';
+
+      const denseAyat = [
+        Ayah(
+          id: 289,
+          jozz: 3,
+          sora: 2,
+          soraName: 'البَقَرَة',
+          page: 48,
+          lineStart: 1,
+          lineEnd: 15,
+          ayaNo: 282,
+          ayaText: '$denseLongText\u00A0٢٨٢',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FullPageMushaf(
+              pageNumber: 48,
+              pageAyat: denseAyat,
+              mistakeCounts: const {289: 1},
+              hasNoteMap: const {289: true},
+              onAyahTap: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Scrollable), findsNothing);
+    });
+
+    testWidgets(
+        'fits 3-surah dense page (p.604) with 3 banners, zero overflow, and ayah taps',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const page604Ayat = [
+        Ayah(
+          id: 6222,
+          jozz: 30,
+          sora: 112,
+          soraName: 'الإخلَاص',
+          page: 604,
+          lineStart: 2,
+          lineEnd: 2,
+          ayaNo: 1,
+          ayaText: 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ\u00A0١',
+        ),
+        Ayah(
+          id: 6223,
+          jozz: 30,
+          sora: 112,
+          soraName: 'الإخلَاص',
+          page: 604,
+          lineStart: 2,
+          lineEnd: 3,
+          ayaNo: 2,
+          ayaText: 'ٱللَّهُ ٱلصَّمَدُ\u00A0٢',
+        ),
+        Ayah(
+          id: 6224,
+          jozz: 30,
+          sora: 112,
+          soraName: 'الإخلَاص',
+          page: 604,
+          lineStart: 3,
+          lineEnd: 3,
+          ayaNo: 3,
+          ayaText: 'لَمۡ يَلِدۡ وَلَمۡ يُولَدۡ\u00A0٣',
+        ),
+        Ayah(
+          id: 6225,
+          jozz: 30,
+          sora: 112,
+          soraName: 'الإخلَاص',
+          page: 604,
+          lineStart: 3,
+          lineEnd: 4,
+          ayaNo: 4,
+          ayaText: 'وَلَمۡ يَكُن لَّهُۥ كُفُوًا أَحَدُۢ\u00A0٤',
+        ),
+        Ayah(
+          id: 6226,
+          jozz: 30,
+          sora: 113,
+          soraName: 'الفَلَق',
+          page: 604,
+          lineStart: 6,
+          lineEnd: 6,
+          ayaNo: 1,
+          ayaText: 'قُلۡ أَعُوذُ بِرَبِّ ٱلۡفَلَقِ\u00A0١',
+        ),
+        Ayah(
+          id: 6227,
+          jozz: 30,
+          sora: 113,
+          soraName: 'الفَلَق',
+          page: 604,
+          lineStart: 6,
+          lineEnd: 7,
+          ayaNo: 2,
+          ayaText: 'مِن شَرِّ مَا خَلَقَ\u00A0٢',
+        ),
+        Ayah(
+          id: 6228,
+          jozz: 30,
+          sora: 113,
+          soraName: 'الفَلَق',
+          page: 604,
+          lineStart: 7,
+          lineEnd: 7,
+          ayaNo: 3,
+          ayaText: 'وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ\u00A0٣',
+        ),
+        Ayah(
+          id: 6229,
+          jozz: 30,
+          sora: 113,
+          soraName: 'الفَلَق',
+          page: 604,
+          lineStart: 8,
+          lineEnd: 8,
+          ayaNo: 4,
+          ayaText: 'وَمِن شَرِّ ٱلنَّفَّـٰثَٰتِ فِي ٱلۡعُقَدِ\u00A0٤',
+        ),
+        Ayah(
+          id: 6230,
+          jozz: 30,
+          sora: 113,
+          soraName: 'الفَلَق',
+          page: 604,
+          lineStart: 8,
+          lineEnd: 9,
+          ayaNo: 5,
+          ayaText: 'وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ\u00A0٥',
+        ),
+        Ayah(
+          id: 6231,
+          jozz: 30,
+          sora: 114,
+          soraName: 'النَّاس',
+          page: 604,
+          lineStart: 11,
+          lineEnd: 11,
+          ayaNo: 1,
+          ayaText: 'قُلۡ أَعُوذُ بِرَبِّ ٱلنَّاسِ\u00A0١',
+        ),
+        Ayah(
+          id: 6232,
+          jozz: 30,
+          sora: 114,
+          soraName: 'النَّاس',
+          page: 604,
+          lineStart: 11,
+          lineEnd: 12,
+          ayaNo: 2,
+          ayaText: 'مَلِكِ ٱلنَّاسِ\u00A0٢',
+        ),
+        Ayah(
+          id: 6233,
+          jozz: 30,
+          sora: 114,
+          soraName: 'النَّاس',
+          page: 604,
+          lineStart: 12,
+          lineEnd: 12,
+          ayaNo: 3,
+          ayaText: 'إِلَٰهِ ٱلنَّاسِ\u00A0٣',
+        ),
+        Ayah(
+          id: 6234,
+          jozz: 30,
+          sora: 114,
+          soraName: 'النَّاس',
+          page: 604,
+          lineStart: 13,
+          lineEnd: 13,
+          ayaNo: 4,
+          ayaText: 'مِن شَرِّ ٱلۡوَسۡوَاسِ ٱلۡخَنَّاسِ\u00A0٤',
+        ),
+        Ayah(
+          id: 6235,
+          jozz: 30,
+          sora: 114,
+          soraName: 'النَّاس',
+          page: 604,
+          lineStart: 14,
+          lineEnd: 14,
+          ayaNo: 5,
+          ayaText: 'ٱلَّذِي يُوَسۡوِسُ فِي صُدُورِ ٱلنَّاسِ\u00A0٥',
+        ),
+        Ayah(
+          id: 6236,
+          jozz: 30,
+          sora: 114,
+          soraName: 'النَّاس',
+          page: 604,
+          lineStart: 15,
+          lineEnd: 15,
+          ayaNo: 6,
+          ayaText: 'مِنَ ٱلۡجِنَّةِ وَٱلنَّاسِ\u00A0٦',
+        ),
+      ];
+
+      Ayah? tapped;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FullPageMushaf(
+              pageNumber: 604,
+              pageAyat: page604Ayat,
+              mistakeCounts: const {},
+              hasNoteMap: const {},
+              onAyahTap: (a) => tapped = a,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Scrollable), findsNothing);
+      expect(find.byType(SurahHeaderBanner), findsNWidgets(3));
+      expect(find.text('سورة الإخلَاص'), findsOneWidget);
+      expect(find.text('سورة الفَلَق'), findsOneWidget);
+      expect(find.text('سورة النَّاس'), findsOneWidget);
+
+      final richTexts = tester.widgetList<Text>(
+        find.byWidgetPredicate((w) => w is Text && w.textSpan != null),
+      );
+      final lastSpan =
+          (richTexts.last.textSpan! as TextSpan).children!.first as TextSpan;
+      (lastSpan.recognizer as TapGestureRecognizer).onTap?.call();
+      expect(tapped?.sora, 114);
+    });
+  });
+
+  group('ReaderSettingsSheet', () {
+    testWidgets(
+        'shows 3 modes and disables font slider only when full_page is selected',
+        (tester) async {
+      String selectedMode = SettingsRepository.viewModeMushaf;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReaderSettingsSheet(
+              viewMode: selectedMode,
+              themeMode: MushafThemeMode.parchment,
+              fontSize: 24,
+              onViewModeChanged: (m) => selectedMode = m,
+              onThemeChanged: (_) {},
+              onFontSizeChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('صفحة كاملة'), findsOneWidget);
+      expect(find.text('مصحف مرن'), findsOneWidget);
+      expect(find.text('بطاقات'), findsOneWidget);
+      expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNotNull);
+
+      await tester.tap(find.text('صفحة كاملة'));
+      await tester.pumpAndSettle();
+      expect(selectedMode, 'full_page');
+      expect(
+        find.textContaining('يُضبط حجم الخط تلقائياً'),
+        findsOneWidget,
+      );
+      expect(find.text('تلقائي'), findsOneWidget);
+      expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNull);
+
+      await tester.tap(find.text('بطاقات'));
+      await tester.pumpAndSettle();
+      expect(selectedMode, 'cards');
+      expect(find.textContaining('يُضبط حجم الخط تلقائياً'), findsNothing);
+      expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNotNull);
+    });
   });
 
   group('AyahCardV2, AyahBottomSheet, SessionSummaryScreen & RTL PageView', () {
@@ -357,7 +1022,8 @@ void main() {
       expect(find.text('العودة للرئيسية'), findsOneWidget);
     });
 
-    testWidgets('RTL reverse PageView advances to next page on right-to-left swipe',
+    testWidgets(
+        'RTL PageView (reverse: false) flips like an Arabic Mushaf: L->R advances, R->L returns',
         (tester) async {
       int pageIndex = 0;
       await tester.pumpWidget(
@@ -366,7 +1032,6 @@ void main() {
             textDirection: TextDirection.rtl,
             child: Scaffold(
               body: PageView.builder(
-                reverse: true,
                 itemCount: 5,
                 onPageChanged: (i) => pageIndex = i,
                 itemBuilder: (_, i) => Center(child: Text('Page ${i + 1}')),
@@ -377,12 +1042,203 @@ void main() {
       );
 
       expect(find.text('Page 1'), findsOneWidget);
-      // Swipe finger right-to-left (negative dx) to go to Page 2.
-      await tester.drag(find.byType(PageView), const Offset(-400, 0));
+      // Swipe finger left-to-right (positive dx) to advance to Page 2.
+      await tester.drag(find.byType(PageView), const Offset(500, 0));
       await tester.pumpAndSettle();
 
       expect(pageIndex, 1);
       expect(find.text('Page 2'), findsOneWidget);
+
+      // Swipe finger right-to-left (negative dx) to return to Page 1.
+      await tester.drag(find.byType(PageView), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+
+      expect(pageIndex, 0);
+      expect(find.text('Page 1'), findsOneWidget);
+    });
+  });
+
+  group('SessionScreen', () {
+    Map<int, List<Ayah>> buildSamplePages() {
+      return {
+        1: const [
+          Ayah(
+            id: 1,
+            jozz: 1,
+            sora: 1,
+            soraName: 'الفَاتِحة',
+            page: 1,
+            lineStart: 1,
+            lineEnd: 1,
+            ayaNo: 1,
+            ayaText: 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ\u00A0١',
+          ),
+        ],
+        2: const [
+          Ayah(
+            id: 8,
+            jozz: 1,
+            sora: 2,
+            soraName: 'البَقَرَة',
+            page: 2,
+            lineStart: 1,
+            lineEnd: 1,
+            ayaNo: 1,
+            ayaText: 'الٓمٓ\u00A0١',
+          ),
+        ],
+        604: const [
+          Ayah(
+            id: 6236,
+            jozz: 30,
+            sora: 114,
+            soraName: 'النَّاس',
+            page: 604,
+            lineStart: 15,
+            lineEnd: 15,
+            ayaNo: 6,
+            ayaText: 'مِنَ ٱلۡجِنَّةِ وَٱلنَّاسِ\u00A0٦',
+          ),
+        ],
+      };
+    }
+
+    Widget buildSessionApp({
+      required ProviderContainer container,
+      required int initialPage,
+      required _FakeQuranRepository quranRepo,
+      required _FakeSettingsRepository settingsRepo,
+    }) {
+      return UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          builder: (context, child) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
+          home: SessionScreen(
+            initialPage: initialPage,
+            quranRepository: quranRepo,
+            settingsRepository: settingsRepo,
+          ),
+        ),
+      );
+    }
+
+    ProviderContainer createContainer() {
+      return ProviderContainer(
+        overrides: [
+          mistakesProvider.overrideWith(
+            (_) => MistakesNotifier(
+              repository: _NoopMistakeRepository(),
+              initialState: const MistakesState(mistakes: [], isLoading: false),
+            ),
+          ),
+          notesProvider.overrideWith(
+            (_) => NotesNotifier(
+              repository: _NoopNoteRepository(),
+              initialState: const NotesState(notes: [], isLoading: false),
+            ),
+          ),
+        ],
+      );
+    }
+
+    testWidgets(
+        'uses reverse: false RTL swipe and physical left/right bottom arrows',
+        (tester) async {
+      final container = createContainer();
+      final quranRepo = _FakeQuranRepository(buildSamplePages());
+      final settingsRepo = _FakeSettingsRepository(
+        viewMode: SettingsRepository.viewModeMushaf,
+      );
+
+      await tester.pumpWidget(
+        buildSessionApp(
+          container: container,
+          initialPage: 1,
+          quranRepo: quranRepo,
+          settingsRepo: settingsRepo,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify PageView is reverse: false inside RTL Directionality.
+      final pageView = tester.widget<PageView>(find.byType(PageView));
+      expect(pageView.reverse, isFalse);
+
+      // Verify physical horizontal ordering: LEFT < CENTER < RIGHT.
+      final leftArrow = find.byIcon(Icons.chevron_left);
+      final rightArrow = find.byIcon(Icons.chevron_right);
+      final endSessionBtn = find.text('إنهاء الجلسة');
+
+      final leftCenter = tester.getCenter(leftArrow);
+      final centerBtn = tester.getCenter(endSessionBtn);
+      final rightCenter = tester.getCenter(rightArrow);
+
+      expect(leftCenter.dx, lessThan(centerBtn.dx));
+      expect(centerBtn.dx, lessThan(rightCenter.dx));
+
+      // On page 1: RIGHT (previous) is disabled; LEFT (next) advances to page 2.
+      expect(container.read(sessionProvider).currentPage, 1);
+      await tester.tap(rightArrow);
+      await tester.pumpAndSettle();
+      expect(container.read(sessionProvider).currentPage, 1);
+
+      await tester.tap(leftArrow);
+      await tester.pumpAndSettle();
+      expect(container.read(sessionProvider).currentPage, 2);
+
+      // RIGHT arrow goes back from page 2 to page 1.
+      await tester.tap(rightArrow);
+      await tester.pumpAndSettle();
+      expect(container.read(sessionProvider).currentPage, 1);
+
+      // Swiping L->R advances 1 -> 2; R->L returns 2 -> 1.
+      await tester.drag(find.byType(PageView), const Offset(500, 0));
+      await tester.pumpAndSettle();
+      expect(container.read(sessionProvider).currentPage, 2);
+
+      await tester.drag(find.byType(PageView), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(container.read(sessionProvider).currentPage, 1);
+
+      container.read(sessionProvider.notifier).reset();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      container.dispose();
+    });
+
+    testWidgets(
+        'disables physical LEFT button on page 604 and renders FullPageMushaf for full_page mode',
+        (tester) async {
+      final container = createContainer();
+      final quranRepo = _FakeQuranRepository(buildSamplePages());
+      final settingsRepo = _FakeSettingsRepository(
+        viewMode: SettingsRepository.viewModeFullPage,
+      );
+
+      await tester.pumpWidget(
+        buildSessionApp(
+          container: container,
+          initialPage: 604,
+          quranRepo: quranRepo,
+          settingsRepo: settingsRepo,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FullPageMushaf), findsOneWidget);
+      expect(container.read(sessionProvider).currentPage, 604);
+
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pumpAndSettle();
+      expect(container.read(sessionProvider).currentPage, 604);
+
+      container.read(sessionProvider.notifier).reset();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      container.dispose();
     });
   });
 }

@@ -11,6 +11,8 @@ class SurahHeaderBanner extends StatelessWidget {
   final MushafPalette palette;
   final bool showBasmalah;
   final double fontSize;
+  final bool compact;
+  final double? bannerHeight;
 
   const SurahHeaderBanner({
     super.key,
@@ -18,10 +20,20 @@ class SurahHeaderBanner extends StatelessWidget {
     required this.palette,
     required this.showBasmalah,
     this.fontSize = 24.0,
+    this.compact = false,
+    this.bannerHeight,
   });
 
-  static const String _basmalahText =
+  static const String basmalahText =
       'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
+
+  static const double compactBasmalahLineHeight = 1.55;
+  static const double compactTopPadding = 4.0;
+  static const double compactBottomPadding = 3.0;
+  static const double compactBasmalahGap = 2.0;
+
+  static double compactBasmalahFontSize(double fontSize) =>
+      (fontSize * 0.9).clamp(11.0, 24.0).toDouble();
 
   @override
   Widget build(BuildContext context) {
@@ -29,14 +41,30 @@ class SurahHeaderBanner extends StatelessWidget {
     final titleColor =
         isParchment ? const Color(0xFF4E3411) : palette.ornament;
 
+    final effectiveHeight = compact ? (bannerHeight ?? 34.0) : 48.0;
+    final effectiveTitleSize =
+        compact ? (effectiveHeight <= 32.0 ? 14.0 : 15.5) : 19.0;
+    final outerPadding = compact
+        ? const EdgeInsets.only(
+            top: compactTopPadding,
+            bottom: compactBottomPadding,
+          )
+        : const EdgeInsets.only(top: 10, bottom: 8);
+    final basmalahGap = compact ? compactBasmalahGap : 6.0;
+    final bottomGap = compact ? compactBasmalahGap : 4.0;
+    final basmalahFontSize = compact
+        ? compactBasmalahFontSize(fontSize)
+        : (fontSize * 0.9).clamp(18.0, 28.0).toDouble();
+    final basmalahLineHeight = compact ? compactBasmalahLineHeight : 1.85;
+
     return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 8),
+      padding: outerPadding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
             width: double.infinity,
-            height: 48,
+            height: effectiveHeight,
             child: CustomPaint(
               painter: _SurahBannerPainter(
                 ornamentColor: palette.ornament,
@@ -54,9 +82,10 @@ class SurahHeaderBanner extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     textDirection: TextDirection.rtl,
+                    textScaler: compact ? TextScaler.noScaling : null,
                     style: AppTypography.arabicTitle(
                       color: titleColor,
-                      fontSize: 19,
+                      fontSize: effectiveTitleSize,
                       fontWeight: FontWeight.w700,
                     ).copyWith(height: 1.25),
                   ),
@@ -65,20 +94,21 @@ class SurahHeaderBanner extends StatelessWidget {
             ),
           ),
           if (showBasmalah) ...[
-            const SizedBox(height: 6),
+            SizedBox(height: basmalahGap),
             Text(
-              _basmalahText,
+              basmalahText,
               textAlign: TextAlign.center,
               textDirection: TextDirection.rtl,
+              textScaler: compact ? TextScaler.noScaling : null,
               style: AppTypography.quranAyah(
                 color: palette.text,
-                fontSize: (fontSize * 0.9).clamp(18.0, 28.0).toDouble(),
-                height: 1.85,
+                fontSize: basmalahFontSize,
+                height: basmalahLineHeight,
               ),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: bottomGap),
           ] else
-            const SizedBox(height: 4),
+            SizedBox(height: bottomGap),
         ],
       ),
     );
@@ -183,13 +213,16 @@ class _SurahBannerPainter extends CustomPainter {
     );
 
     // Emerald side washes
+    final isCompact = size.height < 42;
+    final sideWashRadius =
+        isCompact ? (size.height * 0.28).clamp(9.0, 14.0) : 14.0;
     final sideWashPaint = Paint()
       ..color = accentColor.withValues(alpha: 0.08)
       ..style = PaintingStyle.fill;
-    canvas.drawCircle(Offset(26, size.height / 2), 14, sideWashPaint);
+    canvas.drawCircle(Offset(26, size.height / 2), sideWashRadius, sideWashPaint);
     canvas.drawCircle(
       Offset(size.width - 26, size.height / 2),
-      14,
+      sideWashRadius,
       sideWashPaint,
     );
 
@@ -218,8 +251,14 @@ class _SurahBannerPainter extends CustomPainter {
     canvas.drawCircle(Offset(midX, outerRect.bottom), 2.1, tickPaint);
 
     // Side diamond rosettes
-    _drawRosette(canvas, Offset(25, size.height / 2), 8.2);
-    _drawRosette(canvas, Offset(size.width - 25, size.height / 2), 8.2);
+    final rosetteRadius =
+        isCompact ? (size.height * 0.17).clamp(5.5, 8.2) : 8.2;
+    _drawRosette(canvas, Offset(25, size.height / 2), rosetteRadius);
+    _drawRosette(
+      canvas,
+      Offset(size.width - 25, size.height / 2),
+      rosetteRadius,
+    );
 
     // Tiny flanking gold dots
     final dotPaint = Paint()..color = ornamentColor.withValues(alpha: 0.75);

@@ -10,6 +10,23 @@ class SettingsRepository {
   static const String keyMushafFontSize = 'mushaf_font_size';
   static const String keySessionViewMode = 'session_view_mode';
 
+  static const String viewModeFullPage = 'full_page';
+  static const String viewModeMushaf = 'mushaf';
+  static const String viewModeCards = 'cards';
+
+  /// Normalizes a raw session view mode string to one of the supported values:
+  /// `'full_page'`, `'mushaf'`, or `'cards'`.
+  static String normalizeSessionViewMode(String? mode) {
+    switch (mode) {
+      case viewModeFullPage:
+      case viewModeMushaf:
+      case viewModeCards:
+        return mode!;
+      default:
+        return viewModeMushaf;
+    }
+  }
+
   final DatabaseService _databaseService = DatabaseService.instance;
   final Database? _testDb;
 
@@ -86,10 +103,11 @@ class SettingsRepository {
   Future<void> setMushafFontSize(double size) =>
       setString(keyMushafFontSize, size.toString());
 
-  // Session view mode ('mushaf' or 'cards')
-  Future<String> getSessionViewMode() =>
-      getString(keySessionViewMode, 'mushaf');
+  // Session view mode ('full_page', 'mushaf', or 'cards')
+  Future<String> getSessionViewMode() async => normalizeSessionViewMode(
+        await getString(keySessionViewMode, viewModeMushaf),
+      );
 
   Future<void> setSessionViewMode(String mode) =>
-      setString(keySessionViewMode, mode);
+      setString(keySessionViewMode, normalizeSessionViewMode(mode));
 }

@@ -12,6 +12,7 @@ import '../../repositories/settings_repository.dart';
 import '../../utils/quran_helpers.dart';
 import '../../widgets/ayah_bottom_sheet.dart';
 import '../../widgets/ayah_card.dart';
+import '../../widgets/full_page_mushaf.dart';
 import '../../widgets/mushaf_page.dart';
 import '../../widgets/quick_jump_sheet.dart';
 import '../../widgets/reader_settings_sheet.dart';
@@ -22,20 +23,28 @@ import 'session_summary_screen.dart';
 
 class SessionScreen extends ConsumerStatefulWidget {
   final int initialPage;
-  const SessionScreen({super.key, required this.initialPage});
+  final QuranRepository? quranRepository;
+  final SettingsRepository? settingsRepository;
+
+  const SessionScreen({
+    super.key,
+    required this.initialPage,
+    this.quranRepository,
+    this.settingsRepository,
+  });
 
   @override
   ConsumerState<SessionScreen> createState() => _SessionScreenState();
 }
 
 class _SessionScreenState extends ConsumerState<SessionScreen> {
-  final QuranRepository _quranRepo = QuranRepository();
-  final SettingsRepository _settingsRepo = SettingsRepository();
+  late final QuranRepository _quranRepo;
+  late final SettingsRepository _settingsRepo;
   late final SessionNotifier _sessionNotifier;
   late final PageController _pageController;
 
   int currentPage = 1;
-  String _viewMode = 'mushaf';
+  String _viewMode = SettingsRepository.viewModeMushaf;
   MushafThemeMode _themeMode = MushafThemeMode.parchment;
   double _fontSize = 24.0;
   final Map<int, String> _pageSurahNames = {};
@@ -44,6 +53,8 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   @override
   void initState() {
     super.initState();
+    _quranRepo = widget.quranRepository ?? QuranRepository();
+    _settingsRepo = widget.settingsRepository ?? SettingsRepository();
     currentPage = widget.initialPage.clamp(1, 604).toInt();
     _pageController = PageController(initialPage: currentPage - 1);
     _sessionNotifier = ref.read(sessionProvider.notifier);
@@ -82,7 +93,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         _fontSize =
             (results[1] as double).clamp(18.0, 34.0).toDouble();
         final loadedMode = results[2] as String;
-        _viewMode = loadedMode == 'cards' ? 'cards' : 'mushaf';
+        _viewMode = SettingsRepository.normalizeSessionViewMode(loadedMode);
       });
     } catch (_) {
       // Keep sensible defaults if settings table cannot be read yet.
@@ -453,11 +464,12 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
             ],
           ),
         ),
-        // Inside RTL Directionality, reverse: true places page+1 to the RIGHT
-        // so swiping right-to-left (dx < 0) advances to currentPage + 1.
+        // Inside RTL Directionality, default reverse: false places page N+1
+        // to the LEFT of page N, matching a real Arabic Mushaf:
+        // swiping left-to-right (dx > 0) advances to currentPage + 1,
+        // and swiping right-to-left (dx < 0) goes back to currentPage - 1.
         body: PageView.builder(
           controller: _pageController,
-          reverse: true,
           itemCount: 604,
           onPageChanged: _onPageChanged,
           itemBuilder: (context, index) {
@@ -475,7 +487,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 final absDelta = delta.abs();
                 final opacity = (1.0 - absDelta * 0.25).clamp(0.75, 1.0);
                 final scale = (1.0 - absDelta * 0.025).clamp(0.975, 1.0);
-                final slideX = delta * 14.0;
+                final slideX = -delta * 14.0;
 
                 return Opacity(
                   opacity: opacity,
@@ -493,6 +505,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 viewMode: _viewMode,
                 themeMode: _themeMode,
                 fontSize: _fontSize,
+                quranRepository: _quranRepo,
                 onAyahTap: _onAyahTap,
               ),
             );
@@ -508,50 +521,56 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 top: BorderSide(color: AppDesign.glassBorder),
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // Right side in RTL: previous page
-                _buildPageButton(
-                  icon: Icons.chevron_right_rounded,
-                  tooltip: 'الصفحة السابقة',
-                  enabled: currentPage > 1,
-                  onTap: () => _goToPage(currentPage - 1),
-                ),
-                ElevatedButton.icon(
-                  onPressed: _endSession,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppDesign.dangerBg,
-                    foregroundColor: AppDesign.danger,
-                    elevation: 0,
-                    side: BorderSide(
-                      color: AppDesign.danger.withValues(alpha: 0.5),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Physical LEFT button: next page in Arabic Mushaf (page + 1)
+                  _buildPageButton(
+                    icon: Icons.chevron_left,
+                    tooltip: 'الصفحة التالية',
+                    enabled: currentPage < 604,
+                    onTap: () => _goToPage(currentPage + 1),
+                  ),
+                  Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: ElevatedButton.icon(
+                      onPressed: _endSession,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppDesign.dangerBg,
+                        foregroundColor: AppDesign.danger,
+                        elevation: 0,
+                        side: BorderSide(
+                          color: AppDesign.danger.withValues(alpha: 0.5),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 12,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.flag_rounded, size: 19),
+                      label: Text(
+                        'إنهاء الجلسة',
+                        style: AppTypography.arabicBody(
+                          color: AppDesign.danger,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
-                  icon: const Icon(Icons.flag_rounded, size: 19),
-                  label: Text(
-                    'إنهاء الجلسة',
-                    style: AppTypography.arabicBody(
-                      color: AppDesign.danger,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  // Physical RIGHT button: previous page in Arabic Mushaf (page - 1)
+                  _buildPageButton(
+                    icon: Icons.chevron_right,
+                    tooltip: 'الصفحة السابقة',
+                    enabled: currentPage > 1,
+                    onTap: () => _goToPage(currentPage - 1),
                   ),
-                ),
-                // Left side in RTL: next page
-                _buildPageButton(
-                  icon: Icons.chevron_left_rounded,
-                  tooltip: 'الصفحة التالية',
-                  enabled: currentPage < 604,
-                  onTap: () => _goToPage(currentPage + 1),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -600,6 +619,7 @@ class _SessionPageContent extends ConsumerStatefulWidget {
   final String viewMode;
   final MushafThemeMode themeMode;
   final double fontSize;
+  final QuranRepository quranRepository;
   final ValueChanged<Ayah> onAyahTap;
 
   const _SessionPageContent({
@@ -607,6 +627,7 @@ class _SessionPageContent extends ConsumerStatefulWidget {
     required this.viewMode,
     required this.themeMode,
     required this.fontSize,
+    required this.quranRepository,
     required this.onAyahTap,
   });
 
@@ -616,7 +637,6 @@ class _SessionPageContent extends ConsumerStatefulWidget {
 }
 
 class _SessionPageContentState extends ConsumerState<_SessionPageContent> {
-  final QuranRepository _quranRepo = QuranRepository();
   Future<List<Ayah>>? _pageFuture;
 
   @override
@@ -628,15 +648,16 @@ class _SessionPageContentState extends ConsumerState<_SessionPageContent> {
   @override
   void didUpdateWidget(covariant _SessionPageContent oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.pageNumber != widget.pageNumber) {
+    if (oldWidget.pageNumber != widget.pageNumber ||
+        oldWidget.quranRepository != widget.quranRepository) {
       _pageFuture = null;
       _ensureFutureIfNeeded();
     }
   }
 
   void _ensureFutureIfNeeded() {
-    if (_quranRepo.getCachedPage(widget.pageNumber) == null) {
-      _pageFuture = _quranRepo.getPage(widget.pageNumber);
+    if (widget.quranRepository.getCachedPage(widget.pageNumber) == null) {
+      _pageFuture = widget.quranRepository.getPage(widget.pageNumber);
     }
   }
 
@@ -655,7 +676,7 @@ class _SessionPageContentState extends ConsumerState<_SessionPageContent> {
       for (final n in notesState.notes) n.ayahId: true,
     };
 
-    final cachedAyat = _quranRepo.getCachedPage(widget.pageNumber);
+    final cachedAyat = widget.quranRepository.getCachedPage(widget.pageNumber);
     if (cachedAyat != null) {
       return _buildPageContent(
         cachedAyat,
@@ -666,7 +687,7 @@ class _SessionPageContentState extends ConsumerState<_SessionPageContent> {
     }
 
     return FutureBuilder<List<Ayah>>(
-      future: _pageFuture ??= _quranRepo.getPage(widget.pageNumber),
+      future: _pageFuture ??= widget.quranRepository.getPage(widget.pageNumber),
       builder: (context, snapshot) {
         if (!snapshot.hasData &&
             snapshot.connectionState == ConnectionState.waiting) {
@@ -701,7 +722,18 @@ class _SessionPageContentState extends ConsumerState<_SessionPageContent> {
     Map<int, bool> hasNoteMap,
     Map<int, String> noteContentMap,
   ) {
-    if (widget.viewMode == 'mushaf') {
+    if (widget.viewMode == SettingsRepository.viewModeFullPage) {
+      return FullPageMushaf(
+        pageNumber: widget.pageNumber,
+        pageAyat: ayat,
+        mistakeCounts: mistakeCounts,
+        hasNoteMap: hasNoteMap,
+        themeMode: widget.themeMode,
+        onAyahTap: widget.onAyahTap,
+      );
+    }
+
+    if (widget.viewMode == SettingsRepository.viewModeMushaf) {
       return MushafPage(
         pageNumber: widget.pageNumber,
         pageAyat: ayat,

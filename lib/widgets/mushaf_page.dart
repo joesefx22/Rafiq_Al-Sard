@@ -233,26 +233,30 @@ class _MushafPageState extends State<MushafPage> {
             color: palette.ornament.withValues(alpha: isParchment ? 0.7 : 0.55),
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: Column(
               children: [
                 _buildTopBar(palette, jozz),
                 _buildOrnamentalDivider(palette),
                 Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.only(top: 6, bottom: 10),
-                    child: Directionality(
-                      textDirection: TextDirection.rtl,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: sections
-                            .map((section) => _buildSection(section, palette))
-                            .toList(),
+                  child: ClipRect(
+                    child: SingleChildScrollView(
+                      key: const ValueKey('mushaf_page_scroll'),
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.only(top: 6, bottom: 20),
+                      child: Directionality(
+                        textDirection: TextDirection.rtl,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: sections
+                              .map((section) => _buildSection(section, palette))
+                              .toList(),
+                        ),
                       ),
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
                 _buildBottomPageOrnament(palette),
               ],
             ),
@@ -482,8 +486,9 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   Widget _buildBottomPageOrnament(MushafPalette palette) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
+    return Container(
+      key: const ValueKey('mushaf_page_footer'),
+      padding: const EdgeInsets.only(top: 4, bottom: 2),
       child: Row(
         children: [
           Expanded(

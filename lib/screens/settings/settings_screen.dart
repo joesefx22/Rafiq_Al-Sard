@@ -57,7 +57,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       setState(() {
         final mode = results[0] as String;
-        _viewMode = mode == 'cards' ? 'cards' : 'mushaf';
+        _viewMode = SettingsRepository.normalizeSessionViewMode(mode);
         _themeMode = results[1] as MushafThemeMode;
         _fontSize = (results[2] as double).clamp(18.0, 34.0).toDouble();
       });
@@ -321,6 +321,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Widget _buildReadingPreferencesCard() {
     final previewPalette = AppDesign.mushafPalette(_themeMode);
+    final isFullPage = _viewMode == SettingsRepository.viewModeFullPage;
 
     return PremiumCard(
       margin: EdgeInsets.zero,
@@ -346,19 +347,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Row(
               children: [
                 _viewModeOption(
-                  mode: 'mushaf',
-                  label: 'المصحف',
+                  mode: SettingsRepository.viewModeFullPage,
+                  label: 'صفحة كاملة',
+                  icon: Icons.menu_book_rounded,
+                ),
+                const SizedBox(width: 4),
+                _viewModeOption(
+                  mode: SettingsRepository.viewModeMushaf,
+                  label: 'مصحف مرن',
                   icon: Icons.auto_stories_rounded,
                 ),
                 const SizedBox(width: 4),
                 _viewModeOption(
-                  mode: 'cards',
-                  label: 'البطاقات',
+                  mode: SettingsRepository.viewModeCards,
+                  label: 'بطاقات',
                   icon: Icons.view_agenda_rounded,
                 ),
               ],
             ),
           ),
+          if (isFullPage) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 14,
+                    color: AppDesign.gold,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'في وضع الصفحة الكاملة يُضبط حجم الخط تلقائياً ليلائم الشاشة كاملة دون تمرير',
+                    style: AppTypography.caption(
+                      color: AppDesign.gold.withValues(alpha: 0.9),
+                      fontSize: 12,
+                    ).copyWith(height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 18),
           Text(
             'نمط المصحف الافتراضي',
@@ -379,15 +412,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           const SizedBox(height: 18),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'حجم خط المصحف',
-                style: AppTypography.caption(
-                  color: AppDesign.textSecondary,
-                  fontSize: 13,
+              Expanded(
+                child: Text(
+                  'حجم خط المصحف',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.caption(
+                    color: AppDesign.textSecondary,
+                    fontSize: 13,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
@@ -396,44 +433,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  AppTypography.toArabicDigits(_fontSize.round()),
-                  style: AppTypography.numberMedium(
-                    color: AppDesign.gold,
-                    fontSize: 14,
-                  ),
+                  isFullPage
+                      ? 'تلقائي'
+                      : AppTypography.toArabicDigits(_fontSize.round()),
+                  style: isFullPage
+                      ? AppTypography.caption(
+                          color: AppDesign.gold,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        )
+                      : AppTypography.numberMedium(
+                          color: AppDesign.gold,
+                          fontSize: 14,
+                        ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              IconButton(
-                onPressed: _fontSize <= 18
-                    ? null
-                    : () => _persistFontSize(_fontSize - 1),
-                icon: const Icon(Icons.remove_circle_outline_rounded),
-                color: AppDesign.gold,
-              ),
-              Expanded(
-                child: Slider(
-                  value: _fontSize,
-                  min: 18.0,
-                  max: 34.0,
-                  divisions: 16,
-                  label: '${_fontSize.round()}',
-                  onChanged: (val) => setState(() => _fontSize = val),
-                  onChangeEnd: _persistFontSize,
+          AnimatedOpacity(
+            duration: AppDesign.fastDuration,
+            opacity: isFullPage ? 0.42 : 1.0,
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: isFullPage || _fontSize <= 18
+                      ? null
+                      : () => _persistFontSize(_fontSize - 1),
+                  icon: const Icon(Icons.remove_circle_outline_rounded),
+                  color: AppDesign.gold,
                 ),
-              ),
-              IconButton(
-                onPressed: _fontSize >= 34
-                    ? null
-                    : () => _persistFontSize(_fontSize + 1),
-                icon: const Icon(Icons.add_circle_outline_rounded),
-                color: AppDesign.gold,
-              ),
-            ],
+                Expanded(
+                  child: Slider(
+                    value: _fontSize,
+                    min: 18.0,
+                    max: 34.0,
+                    divisions: 16,
+                    label: '${_fontSize.round()}',
+                    onChanged: isFullPage
+                        ? null
+                        : (val) => setState(() => _fontSize = val),
+                    onChangeEnd: isFullPage ? null : _persistFontSize,
+                  ),
+                ),
+                IconButton(
+                  onPressed: isFullPage || _fontSize >= 34
+                      ? null
+                      : () => _persistFontSize(_fontSize + 1),
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  color: AppDesign.gold,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           AnimatedContainer(
@@ -450,7 +501,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               textDirection: TextDirection.rtl,
               style: AppTypography.quranAyah(
                 color: previewPalette.text,
-                fontSize: _fontSize,
+                fontSize: isFullPage ? 20.0 : _fontSize,
                 height: 1.85,
               ),
             ),
@@ -474,7 +525,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onTap: () => _setViewMode(mode),
           child: AnimatedContainer(
             duration: AppDesign.microDuration,
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
             decoration: BoxDecoration(
               color: selected
                   ? AppDesign.gold.withValues(alpha: 0.2)
@@ -486,27 +537,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     : Colors.transparent,
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   icon,
-                  size: 17,
+                  size: 18,
                   color: selected ? AppDesign.gold : AppDesign.textSecondary,
                 ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.arabicBody(
-                      color:
-                          selected ? AppDesign.gold : AppDesign.textSecondary,
-                      fontSize: 13.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.arabicBody(
+                    color: selected ? AppDesign.gold : AppDesign.textSecondary,
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ).copyWith(height: 1.2),
                 ),
               ],
             ),

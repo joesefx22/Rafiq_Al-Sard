@@ -1018,7 +1018,24 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('تفضيلات القراءة'), findsOneWidget);
 
-        await tester.tap(find.text('البطاقات'));
+        await tester.tap(find.text('صفحة كاملة'));
+        await tester.pumpAndSettle();
+        expect(await fakeSettings.getSessionViewMode(), 'full_page');
+        expect(
+          find.textContaining('يُضبط حجم الخط تلقائياً'),
+          findsOneWidget,
+        );
+        final disabledSlider = tester.widget<Slider>(find.byType(Slider));
+        expect(disabledSlider.onChanged, isNull);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text('مصحف مرن'));
+        await tester.pumpAndSettle();
+        expect(await fakeSettings.getSessionViewMode(), 'mushaf');
+        final enabledSlider = tester.widget<Slider>(find.byType(Slider));
+        expect(enabledSlider.onChanged, isNotNull);
+
+        await tester.tap(find.text('بطاقات'));
         await tester.pumpAndSettle();
         expect(await fakeSettings.getSessionViewMode(), 'cards');
 

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../core/app_design.dart';
 import '../core/typography.dart';
+import '../repositories/settings_repository.dart';
 import 'glass_bottom_sheet.dart';
 
-/// Glass bottom sheet for switching reader view mode (Mushaf / Cards),
-/// Mushaf theme (`parchment` / `night` / `amoled`), and Quran font size.
+/// Glass bottom sheet for switching reader view mode (Full Page / Flexible
+/// Mushaf / Cards), Mushaf theme (`parchment` / `night` / `amoled`), and Quran
+/// font size.
 class ReaderSettingsSheet extends StatefulWidget {
   final String viewMode;
   final MushafThemeMode themeMode;
@@ -37,7 +39,7 @@ class _ReaderSettingsSheetState extends State<ReaderSettingsSheet> {
   @override
   void initState() {
     super.initState();
-    _viewMode = widget.viewMode;
+    _viewMode = SettingsRepository.normalizeSessionViewMode(widget.viewMode);
     _themeMode = widget.themeMode;
     _fontSize = widget.fontSize.clamp(18.0, 34.0).toDouble();
   }
@@ -66,6 +68,7 @@ class _ReaderSettingsSheetState extends State<ReaderSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     final previewPalette = AppDesign.mushafPalette(_themeMode);
+    final isFullPage = _viewMode == SettingsRepository.viewModeFullPage;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -126,19 +129,51 @@ class _ReaderSettingsSheetState extends State<ReaderSettingsSheet> {
                   child: Row(
                     children: [
                       _viewModeOption(
-                        mode: 'mushaf',
-                        label: 'المصحف',
+                        mode: SettingsRepository.viewModeFullPage,
+                        label: 'صفحة كاملة',
+                        icon: Icons.menu_book_rounded,
+                      ),
+                      const SizedBox(width: 4),
+                      _viewModeOption(
+                        mode: SettingsRepository.viewModeMushaf,
+                        label: 'مصحف مرن',
                         icon: Icons.auto_stories_rounded,
                       ),
                       const SizedBox(width: 4),
                       _viewModeOption(
-                        mode: 'cards',
-                        label: 'البطاقات',
+                        mode: SettingsRepository.viewModeCards,
+                        label: 'بطاقات',
                         icon: Icons.view_agenda_rounded,
                       ),
                     ],
                   ),
                 ),
+                if (isFullPage) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 1),
+                        child: Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 14,
+                          color: AppDesign.gold,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'في وضع الصفحة الكاملة يُضبط حجم الخط تلقائياً ليلائم الشاشة كاملة دون تمرير',
+                          style: AppTypography.caption(
+                            color: AppDesign.gold.withValues(alpha: 0.9),
+                            fontSize: 12,
+                          ).copyWith(height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 18),
 
                 // Theme selector
@@ -163,15 +198,19 @@ class _ReaderSettingsSheetState extends State<ReaderSettingsSheet> {
 
                 // Font size slider
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'حجم الخط',
-                      style: AppTypography.caption(
-                        color: AppDesign.textSecondary,
-                        fontSize: 13,
+                    Expanded(
+                      child: Text(
+                        'حجم الخط',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption(
+                          color: AppDesign.textSecondary,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -182,51 +221,67 @@ class _ReaderSettingsSheetState extends State<ReaderSettingsSheet> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        AppTypography.toArabicDigits(_fontSize.round()),
-                        style: AppTypography.numberMedium(
-                          color: AppDesign.gold,
-                          fontSize: 14,
-                        ),
+                        isFullPage
+                            ? 'تلقائي'
+                            : AppTypography.toArabicDigits(_fontSize.round()),
+                        style: isFullPage
+                            ? AppTypography.caption(
+                                color: AppDesign.gold,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              )
+                            : AppTypography.numberMedium(
+                                color: AppDesign.gold,
+                                fontSize: 14,
+                              ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: _fontSize <= 18
-                          ? null
-                          : () => _updateFontSize(
-                                _fontSize - 1,
-                                persistEnd: true,
-                              ),
-                      icon: const Icon(Icons.remove_circle_outline_rounded),
-                      color: AppDesign.gold,
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: _fontSize,
-                        min: 18.0,
-                        max: 34.0,
-                        divisions: 16,
-                        label: '${_fontSize.round()}',
-                        onChanged: (value) => _updateFontSize(value),
-                        onChangeEnd: (value) =>
-                            widget.onFontSizeChangeEnd?.call(value),
+                AnimatedOpacity(
+                  duration: AppDesign.fastDuration,
+                  opacity: isFullPage ? 0.42 : 1.0,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: isFullPage || _fontSize <= 18
+                            ? null
+                            : () => _updateFontSize(
+                                  _fontSize - 1,
+                                  persistEnd: true,
+                                ),
+                        icon: const Icon(Icons.remove_circle_outline_rounded),
+                        color: AppDesign.gold,
                       ),
-                    ),
-                    IconButton(
-                      onPressed: _fontSize >= 34
-                          ? null
-                          : () => _updateFontSize(
-                                _fontSize + 1,
-                                persistEnd: true,
-                              ),
-                      icon: const Icon(Icons.add_circle_outline_rounded),
-                      color: AppDesign.gold,
-                    ),
-                  ],
+                      Expanded(
+                        child: Slider(
+                          value: _fontSize,
+                          min: 18.0,
+                          max: 34.0,
+                          divisions: 16,
+                          label: '${_fontSize.round()}',
+                          onChanged: isFullPage
+                              ? null
+                              : (value) => _updateFontSize(value),
+                          onChangeEnd: isFullPage
+                              ? null
+                              : (value) =>
+                                  widget.onFontSizeChangeEnd?.call(value),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: isFullPage || _fontSize >= 34
+                            ? null
+                            : () => _updateFontSize(
+                                  _fontSize + 1,
+                                  persistEnd: true,
+                                ),
+                        icon: const Icon(Icons.add_circle_outline_rounded),
+                        color: AppDesign.gold,
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 10),
 
@@ -251,7 +306,7 @@ class _ReaderSettingsSheetState extends State<ReaderSettingsSheet> {
                     textDirection: TextDirection.rtl,
                     style: AppTypography.quranAyah(
                       color: previewPalette.text,
-                      fontSize: _fontSize,
+                      fontSize: isFullPage ? 20.0 : _fontSize,
                       height: 1.85,
                     ),
                   ),
@@ -279,7 +334,7 @@ class _ReaderSettingsSheetState extends State<ReaderSettingsSheet> {
           onTap: () => _selectViewMode(mode),
           child: AnimatedContainer(
             duration: AppDesign.microDuration,
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
             decoration: BoxDecoration(
               color: selected
                   ? AppDesign.gold.withValues(alpha: 0.2)
@@ -291,22 +346,25 @@ class _ReaderSettingsSheetState extends State<ReaderSettingsSheet> {
                     : Colors.transparent,
               ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   icon,
                   size: 18,
                   color: selected ? AppDesign.gold : AppDesign.textSecondary,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(height: 4),
                 Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: AppTypography.arabicBody(
                     color: selected ? AppDesign.gold : AppDesign.textSecondary,
-                    fontSize: 14,
+                    fontSize: 12.5,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
+                  ).copyWith(height: 1.2),
                 ),
               ],
             ),
